@@ -235,27 +235,28 @@ function showCatalogCard(id) {
 function costPips(values) {
   const list = PAYABLE_ORDER.filter(color => values[color] > 0);
   if (!list.length) return '';
-  return '<span class="card-costs" aria-label="捕捉费用">' + list.map(color =>
-    '<span class="cost-pip" data-color="' + color + '" title="' + colors[color] + ' ' + values[color] +
-    '" aria-label="' + colors[color] + ' ' + values[color] + '">' + values[color] + '</span>'
+  return '<span class="card-costs" aria-label="捕捉费用"><span class="costs-label">捕捉</span>' + list.map(color =>
+    '<span class="cost-row" data-color="' + color + '" title="' + colors[color] + ' ' + values[color] +
+    '" aria-label="' + colors[color] + ' ' + values[color] + '">' +
+      '<span class="cost-num">' + values[color] + '</span>' + ball(color) +
+    '</span>'
   ).join('') + '</span>';
 }
 
-function evolutionBar(card) {
+function evolutionCrest(card) {
   if (!card.evolvesToSpeciesId || !card.evolveCost) return '';
   const next = bySpecies.get(card.evolvesToSpeciesId);
   if (!next) return '';
-  const reqList = PAYABLE_ORDER.filter(color => card.evolveCost[color] > 0);
-  const reqHtml = reqList.map(color =>
-    '<span class="evo-req" data-color="' + color + '" title="进化需 ' + card.evolveCost[color] + ' 个' + colors[color] + '永久加成">' +
-      ball(color) + '<b>' + card.evolveCost[color] + '</b></span>'
-  ).join('');
-  return '<span class="card-evo" title="满足永久加成后可进化为' + next.nameZh + '（' + colors[next.bonus] + '）">' +
-    '<span class="evo-reqs">' + reqHtml + '</span>' +
-    '<span class="evo-arrow" aria-hidden="true">→</span>' +
-    '<span class="evo-target" data-color="' + next.bonus + '">' +
+  const reqColor = PAYABLE_ORDER.find(color => card.evolveCost[color] > 0);
+  if (!reqColor) return '';
+  const reqCount = card.evolveCost[reqColor];
+  return '<span class="evo-crest" title="需 ' + reqCount + ' 个' + colors[reqColor] +
+    '永久加成，可进化为' + next.nameZh + '">' +
+    '<span class="evo-sprite-wrap" data-color="' + next.bonus + '">' +
       '<img loading="lazy" src="' + artwork(next.dexId) + '" alt="' + next.nameZh + '">' +
-      '<span class="evo-next-name">' + next.nameZh + '</span>' +
+    '</span>' +
+    '<span class="evo-house" data-color="' + reqColor + '">' +
+      '<span class="evo-count">' + reqCount + '</span>' + ball(reqColor) +
     '</span></span>';
 }
 
@@ -266,30 +267,31 @@ function cardButton(card, source = 'board') {
     '" aria-label="查看' + card.nameZh + '"';
   if (card.kind !== 'normal') {
     return '<button ' + buttonAttrs + ' class="special-card ' + card.kind + (affordable ? ' affords' : '') +
-      '"><span class="special-info"><span class="special-head"><span class="card-pts">' + card.points +
+      '"><span class="special-info"><span class="special-head"><span class="special-pts">' + card.points +
       '</span><span class="special-kind">' + stages[card.kind] +
       '宝可梦</span></span><strong class="special-name">' + card.nameZh + '</strong>' +
       costPips(card.cost) + '</span><img alt="" class="special-art" src="' +
       artwork(card.dexId) + '"></button>';
   }
-  const evo = evolutionBar(card);
+  const evo = evolutionCrest(card);
   const bonusLabel = card.bonus ?
     '<span class="card-bonus" data-color="' + card.bonus + '" title="永久加成：' + colors[card.bonus] + ' +' + card.bonusAmount + '">' +
       ball(card.bonus) + (card.bonusAmount > 1 ? '<b>×' + card.bonusAmount + '</b>' : '') + '</span>' : '';
   return '<button ' + buttonAttrs + ' class="card' + (affordable ? ' affords' : '') + (evo ? ' has-evo' : '') +
     '" data-color="' + (card.bonus ?? 'master') + '" data-stage="' + card.stage + '">' +
-    '<span class="card-top">' +
-      '<span class="card-pts' + (card.points > 0 ? '' : ' zero') + '" title="' + card.points + ' 分">' +
-        (card.points > 0 ? card.points : '·') + '</span>' +
-      '<strong class="card-name">' + card.nameZh + '</strong>' +
-      bonusLabel +
-    '</span>' +
-    '<span class="card-stage">' +
-      (source === 'owned' ? '' : costPips(card.cost)) +
-      '<img class="card-sprite" src="' + artwork(card.dexId) + '" alt="">' +
-    '</span>' +
-    evo +
-    '</button>';
+    '<span class="card-frame">' +
+      '<span class="card-top">' +
+        '<span class="card-pts' + (card.points > 0 ? '' : ' zero') + '" title="' + card.points + ' 分">' +
+          (card.points > 0 ? card.points : '') + '</span>' +
+        evo +
+        bonusLabel +
+      '</span>' +
+      '<span class="card-stage">' +
+        '<img class="card-sprite" src="' + artwork(card.dexId) + '" alt="">' +
+        (source === 'owned' ? '' : costPips(card.cost)) +
+        '<span class="card-name-pill">' + card.nameZh + '</span>' +
+      '</span>' +
+    '</span></button>';
 }
 
 function renderMarket() {

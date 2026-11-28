@@ -56,10 +56,34 @@ img { display: block; max-width: 100%; }
 .special-card::before { content: ""; width: 155px; aspect-ratio: 1; right: -3px; top: -13px; border: 1px solid currentColor; border-radius: 50%; position: absolute; z-index: -1; opacity: .13; box-shadow: 0 0 0 13px #fff9, 0 0 0 23px #fff3; }
 .special-info { max-width: 100%; position: relative; z-index: 1; }
 .special-head { display: flex; align-items: center; gap: 7px; }
+.special-pts {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: #ffffffeb;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+}
 .special-kind { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--accent); }
 .special-name { display: block; font-size: 21px; line-height: 1.2; margin: 4px 0 8px; }
 .special-art { width: 128px; height: 115px; object-fit: contain; position: absolute; right: 8px; bottom: -2px; filter: drop-shadow(0 5px 4px #48283532); }
-.special-card .card-costs { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.special-card .card-costs {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .72);
+}
+.special-card .costs-label { margin-right: 2px; }
 .special-meta { display: flex; align-items: center; gap: 7px; }
 .score-badge { display: inline-flex; align-items: center; gap: 3px; background: #fbfff0dc; color: #274030; border: 1px solid #ffffffb0; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 750; }
 .score-badge i { color: #b07810; font-style: normal; }
@@ -74,220 +98,259 @@ img { display: block; max-width: 100%; }
 .deck:not(:disabled):hover { border-color: #327553; }
 .deck:disabled { color: var(--muted); background: transparent; border-color: transparent; }
 .cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
-[data-color="red"] { --ball: #eb6161; --stripe: #aa373c; --tint: #fae1d7; --tint-2: #f3c8b5; }
-[data-color="blue"] { --ball: #64a5de; --stripe: #235882; --tint: #dceef8; --tint-2: #bbdceb; }
-[data-color="black"] { --ball: #60697b; --stripe: #313c4e; --tint: #e5e9f0; --tint-2: #cdd6e2; }
-[data-color="pink"] { --ball: #ea8fb2; --stripe: #a2416e; --tint: #f7e5ee; --tint-2: #efcadd; }
-[data-color="yellow"] { --ball: #efbd48; --stripe: #986821; --tint: #f9efc9; --tint-2: #f0dea3; }
-[data-color="master"] { --ball: #a986e1; --stripe: #674495; --tint: #eee6f9; --tint-2: #d0bcec; }
+[data-color="red"] { --ball: #e84848; --stripe: #9e2329; --head-1: #f06c5d; --head-2: #d8433b; --pill: #c6352e; --tint: #fdebe5; --tint-2: #f7d4c6; }
+[data-color="blue"] { --ball: #3b95dc; --stripe: #1b5485; --head-1: #62b6ea; --head-2: #358ac9; --pill: #1f6fad; --tint: #e3f3fc; --tint-2: #c5e5f7; }
+[data-color="black"] { --ball: #3c4352; --stripe: #1d222c; --head-1: #6c7589; --head-2: #464e5f; --pill: #2d3442; --tint: #ebedf2; --tint-2: #d4d9e4; }
+[data-color="pink"] { --ball: #e672a4; --stripe: #9c3464; --head-1: #f095bd; --head-2: #d86597; --pill: #b84276; --tint: #fcebf3; --tint-2: #f5d2e2; }
+[data-color="yellow"] { --ball: #eab22d; --stripe: #946312; --head-1: #f5cb54; --head-2: #dfa020; --pill: #b07610; --tint: #fdf6dc; --tint-2: #f6e6b3; }
+[data-color="master"] { --ball: #976ee0; --stripe: #5a3494; --head-1: #b08ee8; --head-2: #8259c9; --pill: #673fa8; --tint: #f2ecfb; --tint-2: #ddd0f3; }
 .ball { --ball-size: 13px; flex: 0 0 auto; display: inline-block; width: var(--ball-size); height: var(--ball-size); border: 1px solid var(--stripe); border-radius: 50%; position: relative; background: linear-gradient(to bottom,var(--ball) 44%,var(--stripe) 45% 56%,#fefcf6 57%); vertical-align: middle; }
 .ball::after { content: ""; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%,-50%); width: 28%; aspect-ratio: 1; background: #fffdf6; border: 1px solid var(--stripe); border-radius: 50%; }
 .brand-ball { --ball-size: 32px; border-width: 2px; box-shadow: 0 0 0 4px #ffffff13; }
 .brand-ball::after, .bank-ball .ball::after { border-width: 2px; }
-/* Physical Splendor Pokémon Card Layout */
+/* Authentic Physical Splendor Pokémon Card Layout (63:88 portrait ratio) */
 .card {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  display: block;
   width: 100%;
-  min-height: 162px;
+  aspect-ratio: 63 / 88;
   text-align: left;
-  padding: 0;
+  padding: 4px;
   overflow: hidden;
-  border: 2px solid color-mix(in srgb, var(--stripe) 45%, #d6dfd2);
-  border-radius: 12px;
-  background: radial-gradient(circle at 72% 38%, #ffffffd8 0%, transparent 50%), linear-gradient(155deg, var(--tint), var(--tint-2));
-  box-shadow: 0 3px 8px #1d321918, inset 0 1px 0 #ffffffcc;
+  border: 1.5px solid #cbd6c8;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 4px 10px rgba(20, 38, 28, .16), 0 1px 2px rgba(20, 38, 28, .12);
   position: relative;
-  transition: transform .12s, box-shadow .15s, border-color .15s;
+  transition: transform .13s, box-shadow .15s, border-color .15s;
 }
 .card:not(:disabled):hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--stripe);
-  box-shadow: 0 6px 14px #1d321928, 0 0 0 2px color-mix(in srgb, var(--ball) 45%, transparent);
+  box-shadow: 0 10px 20px rgba(20, 38, 28, .24), 0 0 0 2px color-mix(in srgb, var(--ball) 45%, transparent);
 }
 .card.affords {
   border-color: #2f855a;
-  box-shadow: 0 3px 10px #216e432e, 0 0 0 2px #7bd39a99;
+  box-shadow: 0 4px 12px rgba(33, 110, 67, .26), 0 0 0 2.5px #6fd494;
+}
+.card-frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--tint) 0%, var(--tint-2) 100%);
+  position: relative;
 }
 
+/* Top Colored Header Band (~24% height): Left Points, Center Evolution Crest, Right Big Pokéball */
 .card-top {
+  position: relative;
+  flex: 0 0 25%;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 5px;
-  padding: 5px 6px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .64));
-  border-bottom: 1px solid rgba(255, 255, 255, .65);
+  padding: 3px 6px 2px;
+  background: linear-gradient(180deg, var(--head-1) 0%, var(--head-2) 100%);
+  border-bottom: 2px solid #ffffffd8;
+  z-index: 2;
 }
 .card-pts {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 7px;
-  background: #fffdf5;
-  border: 1.5px solid #d9b55c;
-  color: #21382a;
-  font-size: 13px;
-  font-weight: 850;
+  grid-column: 1;
+  justify-self: start;
+  font-size: clamp(22px, 2.5vw, 31px);
+  font-weight: 900;
   line-height: 1;
+  color: #ffffff;
+  -webkit-text-stroke: 1.5px var(--stripe);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, .28);
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 2px #00000014;
 }
-.card-pts.zero {
-  background: transparent;
-  border-color: transparent;
-  color: #8b9a8e;
-  box-shadow: none;
-  font-weight: 600;
+.card-pts.zero { visibility: hidden; }
+
+/* Center Evolution Crest (Evolved Sprite over Upward House/Chevron Badge) */
+.evo-crest {
+  grid-column: 2;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 48px;
+  margin-bottom: -2px;
 }
-.card-name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #162d24;
-  text-align: center;
-  margin: 0;
+.evo-sprite-wrap {
+  width: 42px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  margin-bottom: -5px;
+  z-index: 1;
 }
-.card-bonus {
+.evo-sprite-wrap img {
+  width: 42px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .38));
+}
+.evo-house {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 2px 4px;
-  border-radius: 999px;
-  background: #ffffffd6;
-  border: 1px solid color-mix(in srgb, var(--stripe) 35%, transparent);
+  min-width: 46px;
+  padding: 7px 6px 3px;
+  background: linear-gradient(180deg, var(--head-1), var(--head-2));
+  clip-path: polygon(50% 0%, 100% 34%, 100% 100%, 0% 100%, 0% 34%);
+  filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, .9));
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
 }
-.card-bonus .ball { --ball-size: 15px; }
-.card-bonus b { font-size: 10px; font-weight: 850; color: #1a2f26; }
+.evo-house[data-color="yellow"] { color: #2b1d04; }
+.evo-count {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+.evo-house[data-color="yellow"] .evo-count { text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+.evo-house .ball { --ball-size: 13px; border-width: 1px; }
 
+/* Right Permanent Bonus Big Pokéball */
+.card-bonus {
+  grid-column: 3;
+  justify-self: end;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffffeb;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .24);
+}
+.card-bonus .ball { --ball-size: clamp(22px, 2.2vw, 28px); border-width: 1.8px; }
+.card-bonus b {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #142b24;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 850;
+  line-height: 1.3;
+}
+
+/* Main Body (~75% height): Centered Large Artwork, Bottom-Left Capture Cost Box, Bottom-Right Name Pill */
 .card-stage {
   position: relative;
   flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 92px;
-  padding: 4px 6px 4px 28px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   isolation: isolate;
+  background:
+    radial-gradient(ellipse 70% 24% at 54% 84%, rgba(255, 255, 255, .65) 0%, transparent 72%),
+    radial-gradient(circle at 55% 42%, rgba(255, 255, 255, .68) 0%, transparent 56%),
+    linear-gradient(180deg, var(--tint) 0%, var(--tint-2) 100%);
 }
 .card-stage::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(#ffffff90 1px, transparent 1px);
+  background: radial-gradient(rgba(255, 255, 255, .72) 1.2px, transparent 1.2px);
   background-size: 11px 11px;
   opacity: .55;
 }
 .card-sprite {
-  width: 82px;
-  height: 82px;
+  width: 78%;
+  height: 76%;
   object-fit: contain;
-  margin-inline: auto;
-  filter: drop-shadow(0 5px 4px #1f2b2738);
+  transform: translate(8%, -5%);
+  filter: drop-shadow(0 6px 5px rgba(24, 38, 34, .28));
 }
 
-/* Left-side physical circular cost pips */
+/* Bottom-Left White Rounded "捕捉" Cost Stack */
 .card-costs {
   position: absolute;
-  left: 5px;
-  bottom: 5px;
-  z-index: 2;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  padding: 4px 6px 5px 5px;
+  border-top-right-radius: 10px;
+  background: rgba(255, 255, 255, .88);
+  border-top: 1px solid rgba(255, 255, 255, .95);
+  border-right: 1px solid rgba(255, 255, 255, .95);
+  box-shadow: 2px -1px 6px rgba(0, 0, 0, .09);
 }
-.cost-pip {
-  width: 21px;
-  height: 21px;
+.costs-label {
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .06em;
+  color: #465852;
+  line-height: 1;
+  text-align: center;
+  margin-bottom: 1px;
+}
+.cost-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cost-num {
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
   background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--ball) 72%, #fff), var(--ball) 58%, var(--stripe));
-  border: 1.5px solid #ffffffeb;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  border: 1px solid rgba(255, 255, 255, .9);
   color: #ffffff;
-  font-size: 11px;
-  font-weight: 850;
+  font-size: 11.5px;
+  font-weight: 900;
   line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .48);
   font-variant-numeric: tabular-nums;
 }
-.cost-pip[data-color="yellow"] {
+.cost-row[data-color="yellow"] .cost-num {
   color: #2b1d04;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, .65);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
 }
+.cost-row .ball { --ball-size: 12px; }
 
-/* Bottom Evolution Bar (Stage 1 & 2) */
-.card-evo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 4px 6px;
-  background: rgba(255, 255, 255, .84);
-  border-top: 1px solid rgba(255, 255, 255, .8);
-}
-.evo-reqs {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.evo-req {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: var(--tint);
-  border: 1px solid color-mix(in srgb, var(--stripe) 45%, transparent);
+/* Bottom-Right Colored Name Pill */
+.card-name-pill {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 3;
+  max-width: 60%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--head-2), var(--pill));
+  border: 1.2px solid rgba(255, 255, 255, .85);
+  color: #ffffff;
   font-size: 11px;
-  font-weight: 850;
-  color: #172a22;
-}
-.evo-req .ball { --ball-size: 11px; }
-.evo-arrow {
-  font-size: 11px;
-  font-weight: 900;
-  color: #466355;
-  flex-shrink: 0;
-}
-.evo-target {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  padding: 2px 5px 2px 3px;
-  border-radius: 7px;
-  background: linear-gradient(125deg, var(--tint), var(--tint-2));
-  border: 1.5px solid var(--stripe);
-}
-.evo-target img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25));
-}
-.evo-next-name {
-  font-size: 10.5px;
   font-weight: 800;
-  color: #152b22;
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .2);
 }
 
 .costs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; color: #273c31; }
 .cost { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 750; }
 .free { font-size: 11px; color: var(--muted); }
-.empty-card { min-height: 162px; display: grid; place-content: center; border: 1px dashed #cdd8c8; border-radius: 12px; color: var(--muted); font-size: 12px; }
+.empty-card { aspect-ratio: 63 / 88; display: grid; place-content: center; border: 1.5px dashed #cdd8c8; border-radius: 13px; color: var(--muted); font-size: 12px; }
 .trainer-list { display: grid; gap: 7px; }
 .trainer { display: grid; grid-template-columns: 35px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #e4e9df; border-radius: 10px; background: #f8f9f3; }
 .trainer.active { border-color: #95ba91; background: #eaf3df; }
@@ -321,18 +384,21 @@ img { display: block; max-width: 100%; }
 .inventory-cell { display: grid; justify-items: center; gap: 2px; padding: 3px; background: #f1f4ec; border-radius: 6px; font-size: 12px; font-weight: 750; }
 .inventory-cell .ball { --ball-size: 15px; }
 .inventory-legend { margin: 5px 0 9px; color: var(--muted); font-size: 10px; }
-.hand-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
-.hand-grid .card { min-height: 118px; }
-.hand-grid .card-top { padding: 3px 4px; gap: 3px; }
-.hand-grid .card-pts { min-width: 17px; height: 17px; font-size: 10px; }
-.hand-grid .card-name { font-size: 10.5px; }
-.hand-grid .card-bonus .ball { --ball-size: 12px; }
-.hand-grid .card-stage { min-height: 62px; padding: 3px 4px; }
-.hand-grid .card-sprite { width: 52px; height: 52px; }
-.hand-grid .cost-pip { width: 16px; height: 16px; font-size: 9.5px; }
-.hand-grid .card-evo { padding: 2px 4px; }
-.hand-grid .evo-target img { width: 18px; height: 18px; }
-.hand-grid .evo-next-name { display: none; }
+.hand-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+.hand-grid .card { padding: 3px; border-radius: 10px; }
+.hand-grid .card-frame { border-radius: 7px; }
+.hand-grid .card-top { padding: 2px 4px; }
+.hand-grid .card-pts { font-size: 17px; -webkit-text-stroke: 1px var(--stripe); }
+.hand-grid .card-bonus .ball { --ball-size: 16px; }
+.hand-grid .evo-sprite-wrap { width: 22px; height: 16px; }
+.hand-grid .evo-sprite-wrap img { width: 22px; height: 17px; }
+.hand-grid .evo-house { min-width: 28px; padding: 4px 3px 1px; font-size: 9px; }
+.hand-grid .evo-house .ball { --ball-size: 9px; }
+.hand-grid .card-costs { padding: 2px 4px 3px 3px; gap: 2px; }
+.hand-grid .costs-label { font-size: 7.5px; }
+.hand-grid .cost-num { width: 14px; height: 14px; font-size: 9px; }
+.hand-grid .cost-row .ball { --ball-size: 9px; }
+.hand-grid .card-name-pill { font-size: 9.5px; padding: 1px 6px; right: 3px; bottom: 3px; }
 .history { margin-top: 9px; }
 .history summary { cursor: pointer; }
 .history ol { margin: 5px 0 0; padding-left: 18px; }
@@ -517,12 +583,8 @@ hr { border: 0; border-top: 1px solid var(--line); }
   .catalog-inline-variant .costs { gap: 1px 3px; }
   .catalog-inline-variant .cost { font-size: 10px; }
 }
-@media (max-width: 1120px) {
-  .evo-next-name { display: none; }
-}
 @media (max-width: 560px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .evo-next-name { display: inline; }
-  .card { min-height: 156px; }
-  .card-sprite { width: 74px; height: 74px; }
+  .card-pts { font-size: 23px; }
+  .card-bonus .ball { --ball-size: 22px; }
 }
