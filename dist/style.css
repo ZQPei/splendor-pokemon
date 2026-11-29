@@ -373,12 +373,12 @@ img { display: block; max-width: 100%; }
 .trainer-counts { display: flex; gap: 8px; color: var(--muted); font-size: 10px; }
 .trainer-points { text-align: right; font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; }
 .trainer-points small { font-size: 10px; color: var(--muted); font-weight: 500; }
-.bank-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
-.bank-ball { display: grid; justify-items: center; align-content: center; position: relative; padding: 8px 3px 6px; min-height: 69px; border: 1px solid #e4e8de; border-radius: 9px; background: #f5f7f0; font-size: 10px; color: #4e6056; }
-.bank-ball .ball { --ball-size: 29px; border-width: 2px; box-shadow: 0 2px 0 #3046372b; margin-bottom: 4px; }
+.bank-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.bank-ball { display: grid; justify-items: center; align-content: center; position: relative; padding: 8px 2px 6px; min-height: 62px; border: 1px solid #e4e8de; border-radius: 9px; background: #f5f7f0; font-size: 10px; color: #4e6056; }
+.bank-ball .ball { --ball-size: 24px; border-width: 1.8px; box-shadow: 0 2px 0 #3046372b; margin-bottom: 3px; }
 .bank-ball.selected, .bank-ball:not(:disabled):hover { background: var(--tint); border-color: var(--stripe); }
-.bank-ball b { position: absolute; top: 5px; right: 7px; color: var(--ink); font-size: 13px; }
-.bank-ball em { color: var(--green); position: absolute; left: 5px; top: 5px; font-size: 10px; font-style: normal; font-weight: 750; }
+.bank-ball b { position: absolute; top: 3px; right: 4px; color: var(--ink); font-size: 11px; }
+.bank-ball em { color: var(--green); position: absolute; left: 4px; top: 3px; font-size: 10px; font-style: normal; font-weight: 750; }
 .bank-ball:disabled { opacity: .75; }
 .bank-actions { display: grid; gap: 8px; padding-top: 10px; }
 .bank-actions p, .empty-state, .history, .guidance { color: var(--muted); font-size: 11px; }
