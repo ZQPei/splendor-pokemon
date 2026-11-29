@@ -150,8 +150,14 @@ const esc = value => String(value).replace(/[&<>"']/g, character => ({
 const artwork = dexId => './assets/' + dexId + '.webp';
 const ball = color => '<i class="ball" data-color="' + color + '" aria-hidden="true"></i>';
 
+function orderedCostColors(values) {
+  return PAYABLE_ORDER
+    .filter(color => values[color] > 0)
+    .sort((a, b) => values[b] - values[a] || PAYABLE_ORDER.indexOf(a) - PAYABLE_ORDER.indexOf(b));
+}
+
 function costs(values, emptyMessage = '免费') {
-  const list = PAYABLE_ORDER.filter(color => values[color] > 0);
+  const list = orderedCostColors(values);
   if (!list.length) return '<span class="free">' + emptyMessage + '</span>';
   return '<span class="costs">' + list.map(color =>
     '<span class="cost" title="' + colors[color] + '" aria-label="' + colors[color] + ' ' + values[color] + '">' +
@@ -283,7 +289,7 @@ function showCatalogCard(id) {
 }
 
 function costPips(values) {
-  const list = PAYABLE_ORDER.filter(color => values[color] > 0);
+  const list = orderedCostColors(values);
   if (!list.length) return '';
   return '<span class="card-costs" aria-label="捕捉费用"><span class="costs-label">捕捉</span>' + list.map(color =>
     '<span class="cost-row" data-color="' + color + '" title="' + colors[color] + ' ' + values[color] +
@@ -457,6 +463,29 @@ function inventoryGrid(person) {
   ).join('') + '</div><p class="inventory-legend">上方为持有球数，下方为永久加成</p>';
 }
 
+function tableauGrid(person) {
+  const byColor = new Map(COLOR_ORDER.map(c => [c, []]));
+  for (const card of person.purchased) {
+    if (byColor.has(card.bonus)) byColor.get(card.bonus).push(card);
+  }
+  const cols = PAYABLE_ORDER.map(color => {
+    const cards = byColor.get(color) ?? [];
+    const stackHtml = color === 'master'
+      ? '<div class="tableau-stack master-col"><span class="tableau-empty" title="大师球百搭">百搭</span></div>'
+      : '<div class="tableau-stack">' + (cards.length
+          ? cards.map(card => cardButton(card, 'owned')).join('')
+          : '<span class="tableau-empty">—</span>') + '</div>';
+    return '<div class="tableau-col" data-color="' + color + '">' +
+      '<span class="inventory-cell" title="' + colors[color] + '">' + ball(color) +
+      '<span aria-label="' + colors[color] + ' ' + person.tokens[color] + '">' + person.tokens[color] + '</span>' +
+      '<small aria-label="永久加成 ' + (person.bonuses[color] ?? 0) + '">' +
+      (person.bonuses[color] ? '+' + person.bonuses[color] : '—') + '</small></span>' +
+      stackHtml + '</div>';
+  }).join('');
+  return '<div class="tableau-grid">' + cols + '</div>' +
+    '<p class="inventory-legend">上方为球数/永久加成，下方按色与捕捉顺序叠放已捕捉宝可梦（共 ' + person.purchased.length + ' 张）</p>';
+}
+
 function renderTeam() {
   const me = networkGame ? state.players.find(person => person.id === remoteRoom.you) :
     state.isGameOver || mode === 'solo' ? state.players[0] : player();
@@ -466,10 +495,6 @@ function renderTeam() {
         ? '<div class="hand-grid">' + me.reserved.map(card => cardButton(card, 'reserved')).join('') + '</div>'
         : '<p class="empty-state">暂无保留卡牌</p>') + '</div>'
     : '';
-  const ownedHtml = '<div class="team-section"><div class="team-subhead"><h3>已捕捉</h3><span>' + me.purchased.length + ' 张</span></div>' +
-    (me.purchased.length
-      ? '<div class="hand-grid">' + me.purchased.map(card => cardButton(card, 'owned')).join('') + '</div>'
-      : '<p class="empty-state">尚未捕捉宝可梦</p>') + '</div>';
   const activeRelics = (!networkGame && Array.isArray(me.relics) && me.relics.length)
     ? '<div class="active-relics" aria-label="已装备肉鸽遗物">' + me.relics.map(id => {
         const r = RELIC_MAP[id];
@@ -481,9 +506,8 @@ function renderTeam() {
   team.innerHTML = '<div class="panel-heading"><h2>' + (networkGame || me.name === '你' ? '我的队伍' : esc(me.name) + '的队伍') +
     '</h2><span>' + totalTokens(me.tokens) + ' / ' + HAND_LIMIT + ' 球</span></div>' +
     activeRelics +
-    '<div class="team-section">' + inventoryGrid(me) + '</div>' +
+    '<div class="team-section">' + tableauGrid(me) + '</div>' +
     reservedHtml +
-    ownedHtml +
     (history.length ? '<details class="history"' + (wasOpen ? ' open' : '') + '><summary>对局记录</summary><ol>' +
       history.map(line => '<li>' + esc(line) + '</li>').join('') + '</ol></details>' : '');
 }
@@ -663,9 +687,7 @@ function modalPayment(card) {
 
 function showTrainer(index) {
   const person = state.players[index];
-  const roster = person.purchased.map(card => cardButton(card, 'owned')).join('');
-  showDialog(person.name === '你' ? '我的队伍' : person.name + '的队伍', inventoryGrid(person) +
-    (roster ? '<div class="hand-grid">' + roster + '</div>' : '<p class="empty-state">还没有捕捉宝可梦。</p>'));
+  showDialog(person.name === '你' ? '我的队伍' : person.name + '的队伍', tableauGrid(person));
 }
 
 function showDex() {

@@ -43,10 +43,10 @@ export const BLIND_BOX_COST = 50;
 export const RELICS = [
   { id: 'quick_ball',   name: '先机球',   rarity: 'common',   icon: '⚡', desc: '开局从公共池随机获得 2 颗普通精灵球，抢占前期节奏。' },
   { id: 'badge_red',    name: '红莲徽章', rarity: 'common',   icon: '🔴', bonusColor: 'red',    desc: '自带 +1 红球永久加成（抵扣费用并计入进化条件）。' },
-  { id: 'badge_blue',   name: '华蓝徽章', rarity: 'common',   icon: '🔵', bonusColor: 'blue',   desc: '自带 +1 蓝球永久加成（抵扣费用并计入进化条件）。' },
+  { id: 'badge_black',  name: '常磐徽章', rarity: 'common',   icon: '⚫', bonusColor: 'black',  desc: '自带 +1 黑球永久加成（抵扣费用并计入进化条件）。' },
   { id: 'badge_yellow', name: '枯叶徽章', rarity: 'common',   icon: '🟡', bonusColor: 'yellow', desc: '自带 +1 黄球永久加成（抵扣费用并计入进化条件）。' },
   { id: 'badge_pink',   name: '彩虹徽章', rarity: 'common',   icon: '🩷', bonusColor: 'pink',   desc: '自带 +1 粉球永久加成（抵扣费用并计入进化条件）。' },
-  { id: 'badge_black',  name: '常磐徽章', rarity: 'common',   icon: '⚫', bonusColor: 'black',  desc: '自带 +1 黑球永久加成（抵扣费用并计入进化条件）。' },
+  { id: 'badge_blue',   name: '华蓝徽章', rarity: 'common',   icon: '🔵', bonusColor: 'blue',   desc: '自带 +1 蓝球永久加成（抵扣费用并计入进化条件）。' },
   { id: 'exp_share',    name: '学习装置', rarity: 'uncommon', icon: '📟', desc: '每捕捉 3 只宝可梦，额外获得 +1 胜利点数。' },
   { id: 'amulet_coin',  name: '护符金币', rarity: 'uncommon', icon: '🪙', desc: '开局直接获得 +2 初始胜利点数，抢先逼近 18 分终局线。' },
   { id: 'master_box',   name: '大师礼盒', rarity: 'uncommon', icon: '🟣', desc: '开局直接携带 1 颗大师球，随时补齐费用或直奔稀有/传说。' },

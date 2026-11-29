@@ -402,6 +402,65 @@ img { display: block; max-width: 100%; }
 .team-subhead h3 { font-size: 12.5px; font-weight: 800; color: var(--ink); }
 .team-subhead span { font-size: 11px; color: var(--muted); }
 .empty-state { font-size: 11.5px; color: var(--muted); padding: 4px 0; }
+
+/* Tabletop Color-Aligned Purchased Stacks directly underneath Pokéballs */
+.tableau-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  align-items: start;
+}
+.tableau-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.tableau-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 24px;
+}
+.tableau-empty {
+  text-align: center;
+  font-size: 10px;
+  color: #9aa79c;
+  padding: 6px 0;
+  border: 1px dashed #dde5da;
+  border-radius: 7px;
+}
+.tableau-stack .card {
+  padding: 1.5px;
+  border-radius: 7px;
+  border-width: 1px;
+  box-shadow: 0 2px 5px rgba(20, 38, 28, .22);
+  position: relative;
+}
+.tableau-stack .card + .card {
+  margin-top: -78%;
+}
+.tableau-stack .card:hover,
+.tableau-stack .card:focus-visible {
+  z-index: 6;
+  transform: translateY(-2px) scale(1.06);
+}
+.tableau-stack .card-frame { border-radius: 5px; }
+.tableau-stack .card-top { padding: 1px 2px; }
+.tableau-stack .card-pts { font-size: 11px; -webkit-text-stroke: 0.7px var(--stripe); }
+.tableau-stack .card-bonus { padding: 1px; }
+.tableau-stack .card-bonus .ball { --ball-size: 10px; border-width: 1px; }
+.tableau-stack .card-bonus.double .ball { --ball-size: 8px; }
+.tableau-stack .card-bonus.double .ball + .ball { margin-left: -3px; }
+.tableau-stack .special-crest { font-size: 6.5px; padding: 0 3px; }
+.tableau-stack .evo-crest { min-width: 16px; }
+.tableau-stack .evo-sprite-wrap { width: 13px; height: 10px; margin-bottom: -2px; }
+.tableau-stack .evo-sprite-wrap img { width: 13px; height: 10px; }
+.tableau-stack .evo-house { min-width: 17px; padding: 2px 2px 1px; font-size: 7px; gap: 1px; }
+.tableau-stack .evo-house .ball { --ball-size: 6px; }
+.tableau-stack .card-sprite { width: 84%; height: 82%; transform: none; }
+.tableau-stack .card-name-pill { font-size: 7px; padding: 0 3px; right: 1.5px; bottom: 1.5px; max-width: 90%; }
+
 .hand-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
 .hand-grid .card { padding: 2px; border-radius: 8px; }
 .hand-grid .card-frame { border-radius: 6px; }

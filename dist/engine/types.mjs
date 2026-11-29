@@ -8,9 +8,9 @@
 
                                              // master = 大师球(百搭，等同基础版金币)
 
-/** 固定颜色顺序：所有确定性 tiebreak 用它。 */
-export const COLOR_ORDER= ['red', 'blue', 'black', 'pink', 'yellow']         ;
-export const PAYABLE_ORDER= ['red', 'blue', 'black', 'pink', 'yellow', 'master']         ;
+/** 固定颜色顺序：红-黑-黄-粉-蓝（及大师球）。 */
+export const COLOR_ORDER= ['red', 'black', 'yellow', 'pink', 'blue']         ;
+export const PAYABLE_ORDER= ['red', 'black', 'yellow', 'pink', 'blue', 'master']         ;
 
 /** 颜色计数（进化需求、加成等）。 */
 
