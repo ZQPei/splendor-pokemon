@@ -265,25 +265,23 @@ function cardButton(card, source = 'board') {
   const affordable = source !== 'owned' && mainAction() && computePayment(player(), card);
   const buttonAttrs = 'type="button" data-do="card" data-id="' + card.id + '" data-source="' + source +
     '" aria-label="查看' + card.nameZh + '"';
-  if (card.kind !== 'normal') {
-    return '<button ' + buttonAttrs + ' class="special-card ' + card.kind + (affordable ? ' affords' : '') +
-      '"><span class="special-info"><span class="special-head"><span class="special-pts">' + card.points +
-      '</span><span class="special-kind">' + stages[card.kind] +
-      '宝可梦</span></span><strong class="special-name">' + card.nameZh + '</strong>' +
-      costPips(card.cost) + '</span><img alt="" class="special-art" src="' +
-      artwork(card.dexId) + '"></button>';
-  }
-  const evo = evolutionCrest(card);
-  const bonusLabel = card.bonus ?
-    '<span class="card-bonus" data-color="' + card.bonus + '" title="永久加成：' + colors[card.bonus] + ' +' + card.bonusAmount + '">' +
-      ball(card.bonus) + (card.bonusAmount > 1 ? '<b>×' + card.bonusAmount + '</b>' : '') + '</span>' : '';
-  return '<button ' + buttonAttrs + ' class="card' + (affordable ? ' affords' : '') + (evo ? ' has-evo' : '') +
-    '" data-color="' + (card.bonus ?? 'master') + '" data-stage="' + card.stage + '">' +
+  const isSpecial = card.kind !== 'normal';
+  const centerBadge = isSpecial
+    ? '<span class="special-crest ' + card.kind + '">' + (card.kind === 'legendary' ? '★ 传说' : '稀有') + '</span>'
+    : evolutionCrest(card);
+  const bonusLabel = card.bonus
+    ? '<span class="card-bonus' + (card.bonusAmount > 1 ? ' double' : '') + '" data-color="' + card.bonus +
+      '" title="永久加成：' + colors[card.bonus] + ' +' + card.bonusAmount + '">' +
+      ball(card.bonus) + (card.bonusAmount > 1 ? ball(card.bonus) : '') + '</span>'
+    : '';
+  return '<button ' + buttonAttrs + ' class="card' + (affordable ? ' affords' : '') +
+    (isSpecial ? ' is-special kind-' + card.kind : '') +
+    '" data-color="' + (card.bonus ?? 'master') + '" data-stage="' + (isSpecial ? card.kind : card.stage) + '">' +
     '<span class="card-frame">' +
       '<span class="card-top">' +
         '<span class="card-pts' + (card.points > 0 ? '' : ' zero') + '" title="' + card.points + ' 分">' +
           (card.points > 0 ? card.points : '') + '</span>' +
-        evo +
+        centerBadge +
         bonusLabel +
       '</span>' +
       '<span class="card-stage">' +
@@ -296,9 +294,21 @@ function cardButton(card, source = 'board') {
 
 function renderMarket() {
   const decks = state.decks;
-  const special = key => decks[key].faceUp[0] ? cardButton(decks[key].faceUp[0]) :
-    '<div class="special-card ' + key + '"><span class="special-kind">' + stages[key] + '宝可梦已取完</span></div>';
-  market.innerHTML = '<div class="specials">' + special('rare') + special('legendary') + '</div>' +
+  const rareRem = decks.rare.drawPile.length + (decks.rare.faceUp[0] ? 1 : 0);
+  const legRem = decks.legendary.drawPile.length + (decks.legendary.faceUp[0] ? 1 : 0);
+  const specialSlot = (key, label) => decks[key].faceUp[0]
+    ? cardButton(decks[key].faceUp[0])
+    : '<div class="empty-card">' + label + '已取完</div>';
+
+  const specialsRow = '<section class="tier tier-special" data-tier="special"><div class="tier-header">' +
+    '<div class="tier-title"><span class="stage-icon" aria-hidden="true">★</span><h2>稀有与传说宝可梦</h2></div>' +
+    '<span class="special-counts">稀有余 ' + rareRem + ' 张 · 传说余 ' + legRem + ' 张</span></div>' +
+    '<div class="cards specials-grid">' +
+      specialSlot('rare', '稀有宝可梦') +
+      specialSlot('legendary', '传说宝可梦') +
+    '</div></section>';
+
+  market.innerHTML = specialsRow +
     [3, 2, 1].map(tier => {
       const deck = decks[tier];
       const drawCount = deck.drawPile.length;
@@ -397,19 +407,23 @@ function inventoryGrid(person) {
 function renderTeam() {
   const me = networkGame ? state.players.find(person => person.id === remoteRoom.you) :
     state.isGameOver || mode === 'solo' ? state.players[0] : player();
-  const tabs = [['inventory', '精灵球'], ['owned', '已捕捉 ' + me.purchased.length]];
-  if (!me.isAI) tabs.push(['reserved', '已保留 ' + me.reserved.length]);
-  const list = teamTab === 'owned' ? me.purchased : me.reserved;
-  const hand = list.length ? '<div class="hand-grid">' + list.map(card => cardButton(card, teamTab)).join('') +
-    '</div>' : '<p class="empty-state">' + (teamTab === 'owned' ? '还没有捕捉宝可梦。' : '还没有保留卡牌。') + '</p>';
+  const reservedHtml = !me.isAI
+    ? '<div class="team-section"><div class="team-subhead"><h3>已保留</h3><span>' + me.reserved.length + ' / ' + MAX_RESERVED + '</span></div>' +
+      (me.reserved.length
+        ? '<div class="hand-grid">' + me.reserved.map(card => cardButton(card, 'reserved')).join('') + '</div>'
+        : '<p class="empty-state">暂无保留卡牌</p>') + '</div>'
+    : '';
+  const ownedHtml = '<div class="team-section"><div class="team-subhead"><h3>已捕捉</h3><span>' + me.purchased.length + ' 张</span></div>' +
+    (me.purchased.length
+      ? '<div class="hand-grid">' + me.purchased.map(card => cardButton(card, 'owned')).join('') + '</div>'
+      : '<p class="empty-state">尚未捕捉宝可梦</p>') + '</div>';
   const history = state.log.slice(-8).reverse();
   const wasOpen = team.querySelector('details')?.open;
   team.innerHTML = '<div class="panel-heading"><h2>' + (networkGame || me.name === '你' ? '我的队伍' : esc(me.name) + '的队伍') +
-    '</h2><span>' + totalTokens(me.tokens) + ' / ' + HAND_LIMIT + ' 球</span></div><div class="team-tabs">' +
-    tabs.map(([id, label]) => '<button class="tab' + (teamTab === id ? ' active' : '') +
-      '" type="button" data-do="tab" data-id="' + id + '" aria-pressed="' + (id === teamTab) + '">' +
-      label + '</button>').join('') + '</div><div class="team-content">' +
-    (teamTab === 'inventory' ? inventoryGrid(me) : hand) + '</div>' +
+    '</h2><span>' + totalTokens(me.tokens) + ' / ' + HAND_LIMIT + ' 球</span></div>' +
+    '<div class="team-section">' + inventoryGrid(me) + '</div>' +
+    reservedHtml +
+    ownedHtml +
     (history.length ? '<details class="history"' + (wasOpen ? ' open' : '') + '><summary>对局记录</summary><ol>' +
       history.map(line => '<li>' + esc(line) + '</li>').join('') + '</ol></details>' : '');
 }
