@@ -661,3 +661,89 @@ hr { border: 0; border-top: 1px solid var(--line); }
   .cost-row .ball { --ball-size: 7.5px; }
   .card-name-pill { font-size: 7.5px; padding: 1px 4px; }
 }
+
+/* AI Difficulty & Roguelike Relics UI */
+.setup-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.setup-section h3 { font-size: 13px; margin-bottom: 7px; }
+.diff-grid { display: grid; gap: 6px; }
+.diff-opt {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  background: #fafbf6;
+}
+.diff-opt:has(input:checked) { border-color: #327a57; background: #e8f4e2; }
+.diff-opt span { display: grid; gap: 1px; }
+.diff-opt strong { font-size: 12.5px; }
+.diff-opt strong small { color: #226a48; font-weight: 700; margin-left: 4px; }
+.diff-opt > span > small { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.setup-relics-bar {
+  margin-top: 9px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #f3f6ec;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.active-relics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.relic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ebf5e3;
+  border: 1px solid #9dc597;
+  color: #1c5739;
+  font-size: 11px;
+  font-weight: 700;
+}
+.meta-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.meta-stats span {
+  display: grid;
+  justify-items: center;
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: #f2f6ec;
+  border: 1px solid var(--line);
+}
+.meta-stats b { font-size: 15px; color: var(--green); font-variant-numeric: tabular-nums; }
+.meta-stats small { font-size: 10px; color: var(--muted); }
+.relic-box-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.relic-box-row .guidance { flex: 1 1 200px; }
+.relic-notice { margin-bottom: 8px; padding: 6px 9px; border-radius: 7px; background: #e5f3df; border: 1px solid #96c590; color: #195134; font-size: 12px; font-weight: 650; }
+.relic-grid, .reward-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.reward-choices { grid-template-columns: 1fr; margin-top: 7px; }
+.relic-card {
+  display: grid;
+  gap: 4px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: #fafbf7;
+  text-align: left;
+}
+.relic-card.locked { opacity: .52; background: #f2f3ef; }
+.relic-card.owned:not(:disabled):hover { border-color: #347c58; background: #eff7ea; }
+.relic-card.equipped { border-color: #257a4f; background: #e4f4dc; box-shadow: 0 0 0 1px #8bc995; }
+.relic-card.rarity-rare.owned { border-color: #c89b3c; }
+.relic-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; }
+.relic-tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #e9efe6; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.relic-card.equipped .relic-tag { background: #226a48; color: #fff; }
+.relic-card p { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.victory-reward { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.reward-title { font-weight: 800; font-size: 14px; color: var(--green); margin-bottom: 4px; }
+@media (max-width: 460px) { .relic-grid { grid-template-columns: 1fr; } .meta-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

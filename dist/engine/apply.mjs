@@ -29,6 +29,7 @@ function clone(state) {
       purchased: p.purchased.slice(),
       reserved: p.reserved.slice(),
       evolved: p.evolved.slice(),
+      ...(p.relics ? { relics: p.relics.slice() } : {}),
       bonuses: { red: bn.red, blue: bn.blue, black: bn.black, pink: bn.pink, yellow: bn.yellow },
       ownedSpecies: new Set(p.ownedSpecies),
       points: p.points,
