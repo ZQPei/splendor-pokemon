@@ -3,39 +3,88 @@ import { COLOR_ORDER, refreshPlayerDerived } from '../engine/index.mjs';
 export const AI_DIFFICULTIES = {
   easy: {
     id: 'easy',
+    shortName: '新手',
     name: '新手 · 短裤小子',
     rivalName: '短裤小子',
-    avatarId: 19, // Rattata
+    avatarId: 16, // Pidgey
     bpReward: 20,
     desc: '轻松练手，偶尔会错过最佳落子与进化。',
+    rivals: [
+      { name: '短裤小子', avatarId: 16 },
+      { name: '捕虫少年', avatarId: 10 },
+      { name: '迷你裙少女', avatarId: 29 },
+    ],
   },
   normal: {
     id: 'normal',
+    shortName: '标准',
     name: '标准 · 劲敌小茂',
     rivalName: '小茂',
     avatarId: 133, // Eevee
     bpReward: 40,
     desc: '经典启发式策略，稳健发育。',
+    rivals: [
+      { name: '劲敌小茂', avatarId: 133 },
+      { name: '道馆主小霞', avatarId: 131 },
+      { name: '道馆主小刚', avatarId: 76 },
+    ],
   },
   hard: {
     id: 'hard',
+    shortName: '精英',
     name: '精英 · 四天王渡',
     rivalName: '四天王渡',
     avatarId: 149, // Dragonite
     bpReward: 75,
     desc: '精准规划进化链、定向攒球并主动保留卡死你的高分目标。',
+    rivals: [
+      { name: '四天王渡', avatarId: 149 },
+      { name: '四天王菊子', avatarId: 94 },
+      { name: '四天王科拿', avatarId: 144 },
+    ],
   },
   master: {
     id: 'master',
+    shortName: '大师',
     name: '大师 · 冠军赤红',
     rivalName: '冠军赤红',
     avatarId: 6, // Charizard
     bpReward: 120,
-    desc: '双步博弈前瞻（Minimax）+ 强力卡位阻截，极致高压对决！',
+    desc: '多步博弈前瞻 + 强力卡位阻截，极致高压对决！',
+    rivals: [
+      { name: '冠军赤红', avatarId: 6 },
+      { name: '冠军青绿', avatarId: 9 },
+      { name: '神秘大师', avatarId: 150 },
+    ],
   },
 };
 
 export const AI_DIFFICULTY_ORDER = ['easy', 'normal', 'hard', 'master'];
+export const MULTI_AI_BP_MULT = { 2: 1, 3: 1.25, 4: 1.5 };
+
+export function pickRivalProfile(difficulty, usedNames = new Set()) {
+  const spec = AI_DIFFICULTIES[difficulty] ?? AI_DIFFICULTIES.normal;
+  for (const r of spec.rivals) {
+    if (!usedNames.has(r.name)) {
+      usedNames.add(r.name);
+      return { name: r.name, avatarId: r.avatarId };
+    }
+  }
+  const fallback = spec.rivals[0];
+  let idx = 2;
+  while (usedNames.has(`${fallback.name} ${idx}`)) idx += 1;
+  const name = `${fallback.name} ${idx}`;
+  usedNames.add(name);
+  return { name, avatarId: fallback.avatarId };
+}
+
+export function calcSoloBpReward(aiDiffList = []) {
+  const list = aiDiffList.length ? aiDiffList : ['normal'];
+  const totalPlayers = Math.min(4, Math.max(2, list.length + 1));
+  const avg = list.reduce((sum, key) => sum + (AI_DIFFICULTIES[key]?.bpReward ?? 40), 0) / list.length;
+  const mult = MULTI_AI_BP_MULT[totalPlayers] ?? 1;
+  return Math.round(avg * mult);
+}
 
 export const MAX_EQUIPPED_RELICS = 3;
 export const BLIND_BOX_COST = 50;

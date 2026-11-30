@@ -25,6 +25,8 @@ function clone(state) {
     const t = p.tokens, bn = p.bonuses;
     players[i] = {
       id: p.id, name: p.name, isAI: p.isAI,
+      ...(p.aiDifficulty ? { aiDifficulty: p.aiDifficulty } : {}),
+      ...(p.avatarId ? { avatarId: p.avatarId } : {}),
       tokens: { red: t.red, blue: t.blue, black: t.black, pink: t.pink, yellow: t.yellow, master: t.master },
       purchased: p.purchased.slice(),
       reserved: p.reserved.slice(),

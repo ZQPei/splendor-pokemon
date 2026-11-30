@@ -157,15 +157,21 @@ function evaluateStrong(state, idx) {
 function evaluateRelative(state, idx, baseOppWeight = 0.35) {
   const myScore = evaluateStrong(state, idx) + evaluate(state, idx, DEFAULT_WEIGHTS) * 1.4;
   let maxOpp = -Infinity;
+  let oppSum = 0;
+  let oppCount = 0;
   let maxOppPts = 0;
   for (let i = 0; i < state.players.length; i++) {
     if (i === idx) continue;
     const s = evaluateStrong(state, i) + evaluate(state, i, DEFAULT_WEIGHTS) * 1.4;
     if (s > maxOpp) maxOpp = s;
+    oppSum += s;
+    oppCount += 1;
     if (state.players[i].points > maxOppPts) maxOppPts = state.players[i].points;
   }
+  if (!oppCount) return myScore;
+  const oppThreat = oppCount === 1 ? maxOpp : maxOpp * 0.78 + (oppSum / oppCount) * 0.22;
   const w = maxOppPts >= WIN_THRESHOLD - 6 ? Math.min(0.85, baseOppWeight + 0.35) : baseOppWeight * 0.65;
-  return maxOpp === -Infinity ? myScore : myScore - w * maxOpp;
+  return myScore - w * oppThreat;
 }
 
 // Resolve any mandatory same-turn follow-up (discard or free evolution) greedily
@@ -189,7 +195,7 @@ function settleTurn(state, idx, oppWeight) {
   return cur;
 }
 
-function bestTurnFor(state, idx, oppWeight) {
+function bestTurnFor(state, idx, oppWeight, fast = false) {
   const raw = legalMoves(state);
   const filtered = raw.filter(m => !(m.type === 'RESERVE' && m.source?.kind === 'deck'));
   const pool = filtered.length ? filtered : raw;
@@ -200,9 +206,12 @@ function bestTurnFor(state, idx, oppWeight) {
   for (const m of pool) {
     let ns;
     try { ns = applyAction(state, m); } catch { continue; }
-    ns = settleTurn(ns, idx, oppWeight);
-    const sc = evaluateRelative(ns, idx, oppWeight);
+    if (!fast) ns = settleTurn(ns, idx, oppWeight);
+    const sc = fast ? evaluate(ns, idx, DEFAULT_WEIGHTS) : evaluateRelative(ns, idx, oppWeight);
     if (sc > bestScore) { bestScore = sc; bestState = ns; }
+  }
+  if (fast && !bestState.isGameOver && bestState.currentPlayerIndex === idx) {
+    bestState = settleTurn(bestState, idx, oppWeight);
   }
   return { state: bestState, score: bestScore };
 }
@@ -229,10 +238,11 @@ export function createAiPolicy(difficulty = 'normal') {
 
   const isMaster = difficulty === 'master';
   const oppWeight = 0.42;
-  const searchWidth = isMaster ? 10 : 4;
 
   return (moves, state, rng) => {
     const idx = state.currentPlayerIndex;
+    const playerCount = state.players.length;
+    const searchWidth = isMaster ? (playerCount === 2 ? 10 : playerCount === 3 ? 6 : 5) : 4;
     const filtered = moves.filter(m => !(m.type === 'RESERVE' && m.source?.kind === 'deck'));
     const pool = filtered.length ? filtered : moves;
 
@@ -253,7 +263,7 @@ export function createAiPolicy(difficulty = 'normal') {
       return scored[0].m;
     }
 
-    // Master (冠军赤红): 3-ply lookahead (My move -> Opponent's best reply -> My best follow-up)
+    // Master: multi-player lookahead (My move -> each opponent's reply -> My best follow-up)
     const topCandidates = [];
     const seen = new Set();
     for (const c of scored) {
@@ -266,21 +276,28 @@ export function createAiPolicy(difficulty = 'normal') {
 
     let bestMove = topCandidates[0].m;
     let bestValue = -Infinity;
+    const fastOpps = playerCount > 2;
 
     for (const cand of topCandidates) {
-      const afterMe = cand.settled;
-      if (afterMe.isGameOver) {
-        const val = evaluateRelative(afterMe, idx, oppWeight);
+      let cur = cand.settled;
+      if (cur.isGameOver) {
+        const val = evaluateRelative(cur, idx, oppWeight);
         if (val > bestValue) { bestValue = val; bestMove = cand.m; }
         continue;
       }
-      const oppIdx = afterMe.currentPlayerIndex;
-      const afterOpp = bestTurnFor(afterMe, oppIdx, 0.4).state;
+      let guard = 0;
+      while (!cur.isGameOver && cur.currentPlayerIndex !== idx && guard < playerCount) {
+        guard += 1;
+        const oppIdx = cur.currentPlayerIndex;
+        const nextCur = bestTurnFor(cur, oppIdx, 0.4, fastOpps).state;
+        if (nextCur === cur) break;
+        cur = nextCur;
+      }
       let val;
-      if (afterOpp.isGameOver) {
-        val = evaluateRelative(afterOpp, idx, oppWeight);
+      if (cur.isGameOver || cur.currentPlayerIndex !== idx) {
+        val = evaluateRelative(cur, idx, oppWeight);
       } else {
-        const afterMe2 = bestTurnFor(afterOpp, idx, oppWeight);
+        const afterMe2 = bestTurnFor(cur, idx, oppWeight, false);
         val = afterMe2.score * 0.65 + cand.sc * 0.35 + rng.next() * 0.005;
       }
       if (val > bestValue) {

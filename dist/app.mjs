@@ -1,7 +1,7 @@
 import { CARDS } from './data/cards.mjs';
 import {
-  AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, BLIND_BOX_COST, MAX_EQUIPPED_RELICS,
-  RELICS, RELIC_MAP, applyOpeningRelics, rollVictoryChoices,
+  AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, BLIND_BOX_COST, MAX_EQUIPPED_RELICS, MULTI_AI_BP_MULT,
+  RELICS, RELIC_MAP, applyOpeningRelics, calcSoloBpReward, pickRivalProfile, rollVictoryChoices,
 } from './data/relics.mjs';
 import { createAiPolicy } from './ai/heuristic.mjs';
 import { attachOnline, dismissRoomUrl, inviteFields, openOnline, sendRoomAction } from './online.mjs';
@@ -49,16 +49,27 @@ const status = document.querySelector('#announcement');
 const avatarIds = [25, 133, 4, 7];
 
 function restoreMeta() {
-  const base = { bp: 0, wins: 0, streak: 0, bestStreak: 0, difficulty: 'hard', unlocked: [], equipped: [], beaten: [] };
+  const base = {
+    bp: 0, wins: 0, streak: 0, bestStreak: 0,
+    difficulty: 'hard', soloCount: 2, aiRoster: ['hard', 'hard', 'hard'],
+    unlocked: [], equipped: [], beaten: [],
+  };
   try {
     const raw = JSON.parse(localStorage.getItem(metaKey) || 'null');
     if (!raw || typeof raw !== 'object') return base;
+    const diff = AI_DIFFICULTIES[raw.difficulty] ? raw.difficulty : 'hard';
+    const sc = [2, 3, 4].includes(Number(raw.soloCount)) ? Number(raw.soloCount) : 2;
+    const roster = Array.from({ length: 3 }, (_, i) =>
+      AI_DIFFICULTIES[raw.aiRoster?.[i]] ? raw.aiRoster[i] : diff
+    );
     return {
       bp: Math.max(0, Number(raw.bp) || 0),
       wins: Math.max(0, Number(raw.wins) || 0),
       streak: Math.max(0, Number(raw.streak) || 0),
       bestStreak: Math.max(0, Number(raw.bestStreak) || 0),
-      difficulty: AI_DIFFICULTIES[raw.difficulty] ? raw.difficulty : 'hard',
+      difficulty: diff,
+      soloCount: sc,
+      aiRoster: roster,
       unlocked: Array.isArray(raw.unlocked) ? raw.unlocked.filter(id => RELIC_MAP[id]) : [],
       equipped: Array.isArray(raw.equipped) ? raw.equipped.filter(id => RELIC_MAP[id]).slice(0, MAX_EQUIPPED_RELICS) : [],
       beaten: Array.isArray(raw.beaten) ? raw.beaten.filter(id => AI_DIFFICULTIES[id]) : [],
@@ -75,8 +86,10 @@ function saveMeta() {
 
 let mode = 'solo';
 let aiDifficulty = meta.difficulty;
-let chooseAI = createAiPolicy(aiDifficulty);
-let pendingVictoryReward = null; // { bpEarned, streakBonus, choices, claimed }
+let soloCount = meta.soloCount;
+let soloRoster = meta.aiRoster.slice();
+const aiPolicies = Object.fromEntries(AI_DIFFICULTY_ORDER.map(key => [key, createAiPolicy(key)]));
+let pendingVictoryReward = null; // { bpEarned, baseBp, streakBonus, playerCount, choices, claimed }
 const discovered = new Set();
 let state = restore();
 let localState = state;
@@ -90,22 +103,59 @@ let teamTab = 'inventory';
 let aiTimer;
 let saved = true;
 
-function start(nextMode, nextDifficulty = aiDifficulty) {
+function soloSummaryLabel() {
+  if (!state) return '单人 · ' + AI_DIFFICULTIES[aiDifficulty].name;
+  const aiPlayers = state.players.filter(p => p.isAI);
+  const count = state.players.length;
+  const diffs = aiPlayers.map(p => (AI_DIFFICULTIES[p.aiDifficulty] ? p.aiDifficulty : aiDifficulty));
+  const unique = [...new Set(diffs)];
+  if (count === 2) {
+    return '单人 2 人 · ' + (AI_DIFFICULTIES[diffs[0] ?? aiDifficulty]?.name ?? '');
+  }
+  if (unique.length === 1) {
+    return '单人 ' + count + ' 人 · 全员' + AI_DIFFICULTIES[unique[0]].shortName;
+  }
+  return '单人 ' + count + ' 人 · ' + diffs.map(k => AI_DIFFICULTIES[k].shortName).join('/');
+}
+
+function start(nextMode, opts = {}) {
   mode = nextMode;
-  if (AI_DIFFICULTIES[nextDifficulty]) {
-    aiDifficulty = nextDifficulty;
-    meta.difficulty = nextDifficulty;
+  if (typeof opts === 'string') opts = { difficulty: opts };
+  const nextCount = [2, 3, 4].includes(Number(opts.soloCount)) ? Number(opts.soloCount) : soloCount;
+  if (mode === 'solo') {
+    soloCount = nextCount;
+    meta.soloCount = nextCount;
+    const needed = nextCount - 1;
+    const nextRoster = Array.from({ length: 3 }, (_, i) => {
+      const candidate = opts.roster?.[i] ?? (opts.difficulty && i < needed ? opts.difficulty : soloRoster[i]);
+      return AI_DIFFICULTIES[candidate] ? candidate : aiDifficulty;
+    });
+    soloRoster = nextRoster;
+    aiDifficulty = nextRoster[0];
+    meta.difficulty = aiDifficulty;
+    meta.aiRoster = nextRoster.slice();
     saveMeta();
   }
-  chooseAI = createAiPolicy(aiDifficulty);
   pendingVictoryReward = null;
-  const count = mode === 'solo' ? 2 : Number(mode);
-  const rival = AI_DIFFICULTIES[aiDifficulty];
-  const players = Array.from({ length: count }, (_, index) => ({
-    id: 'p' + index,
-    name: mode === 'solo' ? ['你', rival.rivalName][index] : '训练家 ' + (index + 1),
-    isAI: mode === 'solo' && index === 1,
-  }));
+  const count = mode === 'solo' ? soloCount : Number(mode);
+  const usedNames = new Set(['你']);
+  const players = Array.from({ length: count }, (_, index) => {
+    if (mode !== 'solo') {
+      return { id: 'p' + index, name: '训练家 ' + (index + 1), isAI: false, avatarId: avatarIds[index] };
+    }
+    if (index === 0) {
+      return { id: 'p0', name: '你', isAI: false, avatarId: 25 };
+    }
+    const diff = soloRoster[index - 1] || aiDifficulty;
+    const profile = pickRivalProfile(diff, usedNames);
+    return {
+      id: 'p' + index,
+      name: profile.name,
+      isAI: true,
+      aiDifficulty: diff,
+      avatarId: profile.avatarId,
+    };
+  });
   const game = createGame({ players, cards: CARDS, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
   if (mode === 'solo' && meta.equipped.length) {
     applyOpeningRelics(game, meta.equipped);
@@ -121,7 +171,13 @@ function restore() {
     mode = data.mode;
     if (AI_DIFFICULTIES[data.aiDifficulty]) {
       aiDifficulty = data.aiDifficulty;
-      chooseAI = createAiPolicy(aiDifficulty);
+    }
+    if (mode === 'solo' && [2, 3, 4].includes(data.state.players.length)) {
+      soloCount = data.state.players.length;
+      const aiPlayers = data.state.players.filter(p => p.isAI);
+      aiPlayers.forEach((p, idx) => {
+        if (AI_DIFFICULTIES[p.aiDifficulty]) soloRoster[idx] = p.aiDifficulty;
+      });
     }
     for (const species of data.discovered ?? []) if (bySpecies.has(species)) discovered.add(species);
     return data.state;
@@ -178,7 +234,7 @@ function renderHome() {
   newGame.className = state ? 'home-secondary' : 'primary';
   if (!state) return;
   continueButton.textContent = state.isGameOver ? '查看上局' : '继续对局';
-  const modeLabel = mode === 'solo' ? '单人 · ' + AI_DIFFICULTIES[aiDifficulty].name : modes[mode];
+  const modeLabel = mode === 'solo' ? soloSummaryLabel() : modes[mode];
   summary.textContent = modeLabel + ' · ' + (state.isGameOver ? '已结算' : '第 ' + roundNumber() + ' 轮') +
     (meta.wins ? ' · 胜场 ' + meta.wins + ' / 连胜 ' + meta.streak : '');
 }
@@ -379,12 +435,14 @@ function renderMarket() {
 }
 
 function renderTrainers() {
-  const rivalAvatar = AI_DIFFICULTIES[aiDifficulty]?.avatarId ?? 133;
+  const isMulti = state.players.length >= 3;
   trainers.innerHTML = '<div class="panel-heading"><h2>训练家</h2><span>终局门槛 ' + WIN_THRESHOLD +
-    ' 分</span></div><div class="trainer-list">' +
+    ' 分</span></div><div class="trainer-list' + (isMulti ? ' multi' : '') + '">' +
     state.players.map((person, index) => {
-      const avId = person.isAI ? rivalAvatar : avatarIds[index];
-      const diffBadge = person.isAI ? ' · ' + AI_DIFFICULTIES[aiDifficulty].name.split(' · ')[0] : '';
+      const diffKey = AI_DIFFICULTIES[person.aiDifficulty] ? person.aiDifficulty : aiDifficulty;
+      const diffSpec = AI_DIFFICULTIES[diffKey];
+      const avId = person.avatarId ?? (person.isAI ? diffSpec?.avatarId ?? 133 : avatarIds[index]);
+      const diffBadge = person.isAI ? ' · ' + diffSpec.shortName : '';
       return '<button type="button" data-do="trainer" data-id="' + index + '" class="trainer' +
         (state.currentPlayerIndex === index && !state.isGameOver ? ' active' : '') +
         '"><img class="avatar" alt="" src="' + artwork(avId) + '"><span><span class="who">' +
@@ -520,7 +578,7 @@ function render() {
   const modeLabel = networkGame
     ? '联机 · ' + state.players.length + ' 人'
     : mode === 'solo'
-      ? '单人 · ' + AI_DIFFICULTIES[aiDifficulty].name
+      ? soloSummaryLabel()
       : modes[mode];
   document.querySelector('#match-summary').textContent = modeLabel +
     ' · 第 ' + roundNumber() + ' 轮' + (networkGame ? '' : saved ? ' · 自动保存' : ' · 存档不可用');
@@ -540,12 +598,18 @@ function render() {
 function scheduleAI() {
   clearTimeout(aiTimer);
   if (screen !== 'game' || networkGame || state.isGameOver || !player().isAI) return;
+  const delay = state.players.length >= 3 ? 500 : 620;
   aiTimer = setTimeout(() => {
     const moves = legalMoves(state);
     const rng = makeRng((state.rngSeed + state.turnNumber) >>> 0);
-    if (!moves.length) commit(null);
-    else commit(chooseAI(moves, state, rng));
-  }, 620);
+    if (!moves.length) {
+      commit(null);
+      return;
+    }
+    const diffKey = AI_DIFFICULTIES[player().aiDifficulty] ? player().aiDifficulty : aiDifficulty;
+    const policy = aiPolicies[diffKey] || aiPolicies.normal;
+    commit(policy(moves, state, rng));
+  }, delay);
 }
 
 function describeAction(action) {
@@ -586,8 +650,13 @@ function commit(action) {
         meta.wins += 1;
         meta.streak += 1;
         if (meta.streak > meta.bestStreak) meta.bestStreak = meta.streak;
-        if (!meta.beaten.includes(aiDifficulty)) meta.beaten.push(aiDifficulty);
-        const baseBp = AI_DIFFICULTIES[aiDifficulty].bpReward;
+        const aiDiffList = state.players
+          .filter(p => p.isAI)
+          .map(p => (AI_DIFFICULTIES[p.aiDifficulty] ? p.aiDifficulty : aiDifficulty));
+        for (const d of aiDiffList) {
+          if (!meta.beaten.includes(d)) meta.beaten.push(d);
+        }
+        const baseBp = calcSoloBpReward(aiDiffList);
         const streakBonus = Math.min(40, (meta.streak - 1) * 10);
         const bpEarned = baseBp + streakBonus;
         meta.bp += bpEarned;
@@ -595,6 +664,7 @@ function commit(action) {
           bpEarned,
           baseBp,
           streakBonus,
+          playerCount: state.players.length,
           choices: rollVictoryChoices(meta.unlocked),
           claimed: false,
         };
@@ -743,28 +813,93 @@ function showRelics(notice = '') {
   showDialog('肉鸽遗物与关都战绩', (notice ? '<p class="relic-notice">' + esc(notice) + '</p>' : '') + statsBar + boxRow + grid, actions);
 }
 
+let setupDraftCount = soloCount;
+let setupDraftRoster = soloRoster.slice();
+
+function renderSetupRoster() {
+  const host = modal.querySelector('#setup-roster');
+  if (!host) return;
+  const aiCount = setupDraftCount - 1;
+  const mult = MULTI_AI_BP_MULT[setupDraftCount] ?? 1;
+  const activeSlice = setupDraftRoster.slice(0, aiCount);
+  const allSame = activeSlice.every(d => d === activeSlice[0]);
+
+  for (const input of modal.querySelectorAll('[name="difficulty"]')) {
+    input.checked = allSame && input.value === activeSlice[0];
+    const bpEl = input.closest('.diff-opt')?.querySelector('[data-diff-bp]');
+    if (bpEl) {
+      const val = Math.round((AI_DIFFICULTIES[input.value]?.bpReward ?? 40) * mult);
+      bpEl.textContent = '+' + val + ' BP';
+    }
+  }
+
+  if (aiCount <= 1) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+
+  const used = new Set(['你']);
+  const rows = activeSlice.map((diff, idx) => {
+    const prof = pickRivalProfile(diff, used);
+    const selectOpts = AI_DIFFICULTY_ORDER.map(key =>
+      '<option value="' + key + '"' + (key === diff ? ' selected' : '') + '>' +
+        esc(AI_DIFFICULTIES[key].shortName) + '（' + AI_DIFFICULTIES[key].bpReward + '）</option>'
+    ).join('');
+    return '<div class="roster-row">' +
+      '<img class="roster-avatar" alt="" src="' + artwork(prof.avatarId) + '">' +
+      '<span class="roster-who"><strong>电脑 ' + (idx + 1) + '</strong><small>' + esc(prof.name) + '</small></span>' +
+      '<select class="roster-select" data-slot="' + idx + '" aria-label="电脑 ' + (idx + 1) + ' 难度">' + selectOpts + '</select>' +
+    '</div>';
+  }).join('');
+
+  const estBp = calcSoloBpReward(activeSlice);
+  host.hidden = false;
+  host.innerHTML = '<div class="roster-head"><span>各电脑难度（支持混搭）</span><strong class="roster-bp">胜场 +' +
+    estBp + ' BP（×' + mult + '）</strong></div><div class="roster-list">' + rows + '</div>';
+}
+
 function showSetup() {
-  const options = [['solo', '单人对战 · 挑战电脑'], ['2', '双人同屏'], ['3', '三人同屏'], ['4', '四人同屏']];
+  setupDraftCount = soloCount;
+  setupDraftRoster = soloRoster.slice();
+  const options = [['solo', '单人挑战电脑（2–4 人）'], ['2', '双人同屏'], ['3', '三人同屏'], ['4', '四人同屏']];
+  const countOpts = [
+    [2, '2 人局', '1v1 · 每色4球'],
+    [3, '3 人局', '1v2 · 每色5球'],
+    [4, '4 人局', '1v3 · 每色7球'],
+  ];
+  const mult = MULTI_AI_BP_MULT[setupDraftCount] ?? 1;
+  const activeSlice = setupDraftRoster.slice(0, setupDraftCount - 1);
+  const allSame = activeSlice.every(d => d === activeSlice[0]);
+
   const diffHtml = '<div class="setup-section" id="setup-solo-extra"' + (mode === 'solo' ? '' : ' hidden') + '>' +
-    '<h3>电脑难度</h3><div class="diff-grid">' +
+    '<h3>对战人数</h3><div class="count-grid">' +
+    countOpts.map(([n, title, sub]) =>
+      '<label class="count-opt"><input type="radio" name="soloCount" value="' + n + '"' +
+      (setupDraftCount === n ? ' checked' : '') + '><span><strong>' + title + '</strong><small>' + sub + '</small></span></label>'
+    ).join('') + '</div>' +
+    '<h3>电脑难度' + (setupDraftCount > 2 ? '（一键统一设置）' : '') + '</h3><div class="diff-grid">' +
     AI_DIFFICULTY_ORDER.map(key => {
       const d = AI_DIFFICULTIES[key];
       const beaten = meta.beaten.includes(key) ? ' ✓' : '';
+      const bpVal = Math.round(d.bpReward * mult);
       return '<label class="diff-opt"><input type="radio" name="difficulty" value="' + key + '"' +
-        (aiDifficulty === key ? ' checked' : '') + '><span><strong>' + esc(d.name) + beaten +
-        ' <small>+' + d.bpReward + ' BP</small></strong><small>' + esc(d.desc) + '</small></span></label>';
+        (allSame && activeSlice[0] === key ? ' checked' : '') + '><span><strong>' + esc(d.name) + beaten +
+        ' <small data-diff-bp>+' + bpVal + ' BP</small></strong><small>' + esc(d.desc) + '</small></span></label>';
     }).join('') + '</div>' +
+    '<div id="setup-roster" class="setup-roster" hidden></div>' +
     '<div class="setup-relics-bar"><span>当前装备遗物（' + meta.equipped.length + '/' + MAX_EQUIPPED_RELICS + '）：' +
     (meta.equipped.length
       ? meta.equipped.map(id => RELIC_MAP[id].icon + RELIC_MAP[id].name).join('、')
       : '无（纯净公平对战）') +
     '</span><button type="button" class="secondary" data-do="relics">配置遗物</button></div></div>';
 
-  showDialog('新对局', '<p>' + (state ? '开始新对局会替换当前自动存档。' : '选择对战模式与电脑难度。') + '</p><div class="setup-options">' +
+  showDialog('新对局', '<p>' + (state ? '开始新对局会替换当前自动存档。' : '选择对战模式、人数与电脑难度。') + '</p><div class="setup-options">' +
     options.map(([id, label]) => '<label><input type="radio" name="mode" value="' + id + '"' +
       (mode === id ? ' checked' : '') + '>' + label + '</label>').join('') + '</div>' + diffHtml,
     '<button class="secondary" type="button" data-do="close">取消</button>' +
     '<button class="primary" type="button" data-do="start">开始对局</button>');
+  renderSetupRoster();
 }
 
 function showRules() {
@@ -775,7 +910,7 @@ function showRules() {
     '<li>点击展示区或自己保留区的卡可以捕捉。队伍的永久加成抵扣同色费用，大师球可以补普通球缺口。稀有和传说卡上标明的大师球费用必须用大师球支付。</li>' +
     '<li>如超过 10 个球，先归还多出的球。回合末最多进化一次，需满足永久加成条件，进化目标须在展示区或自己的保留区。</li>' +
     '<li>有人达到 18 分后，完成本轮再结算。分数相同时按进化次数、正面朝上的已捕捉卡数依次比较。</li>' +
-    '<li>单人挑战电脑提供 4 档难度，获胜可赢得对战点数（BP）与 3 选 1 肉鸽遗物，可在「遗物」界面自由搭配或切换纯净模式。</li>' +
+    '<li>单人挑战电脑支持 2–4 人局与 4 档难度（3–4 人局可混搭各电脑难度，并享多人 BP 加成），获胜可赢得对战点数（BP）与 3 选 1 肉鸽遗物，可在「遗物」界面自由搭配或切换纯净模式。</li>' +
     '</ol><p class="guidance">进度保存在当前浏览器。<br>插画来自 ' +
     '<a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener">PokéAPI 图库</a>。</p></div>');
 }
@@ -784,13 +919,18 @@ function showResults() {
   const winners = gameWinners(state);
   const names = winners.map(person => esc(person.name)).join('、');
   const title = winners.length > 1 ? '对局平局' : winners[0].name === '你' ? '🏆 你赢了！' : winners[0].name + '获胜';
-  const scores = state.players.map(person => '<li>' + esc(person.name) + ' · ' +
-    person.points + ' 分 · 进化 ' + person.evolved.length + ' 次</li>').join('');
+  const scores = state.players.map(person => {
+    const diffTag = person.isAI && AI_DIFFICULTIES[person.aiDifficulty]
+      ? '（' + AI_DIFFICULTIES[person.aiDifficulty].shortName + '）' : '';
+    return '<li>' + esc(person.name) + diffTag + ' · ' +
+      person.points + ' 分 · 进化 ' + person.evolved.length + ' 次</li>';
+  }).join('');
 
   let rewardBlock = '';
   if (!networkGame && mode === 'solo' && pendingVictoryReward) {
     const r = pendingVictoryReward;
-    const bpText = '获得 <strong>+' + r.bpEarned + ' BP</strong>（难度 +' + r.baseBp +
+    const countTag = r.playerCount >= 3 ? r.playerCount + ' 人局 ×' + (MULTI_AI_BP_MULT[r.playerCount] ?? 1) + ' · ' : '';
+    const bpText = '获得 <strong>+' + r.bpEarned + ' BP</strong>（' + countTag + '基础 +' + r.baseBp +
       (r.streakBonus ? ' · ' + meta.streak + ' 连胜加成 +' + r.streakBonus : '') + '）';
     if (!r.claimed) {
       rewardBlock = '<div class="victory-reward"><p class="reward-title">🎁 胜利战利品 · 肉鸽三选一</p>' +
@@ -811,7 +951,7 @@ function showResults() {
         '（当前共 ' + meta.bp + ' BP · ' + meta.streak + ' 连胜）</p></div>';
     }
   } else if (!networkGame && mode === 'solo') {
-    rewardBlock = '<p class="guidance">连胜已重置。调整难度或搭配肉鸽遗物再战一局吧！</p>';
+    rewardBlock = '<p class="guidance">连胜已重置。调整人数、难度或搭配肉鸽遗物再战一局吧！</p>';
   }
 
   showDialog(title, '<div class="rules"><p>' + names + '以 ' + winners[0].points +
@@ -831,6 +971,27 @@ modal.addEventListener('change', event => {
   if (event.target.matches('[name="mode"]')) {
     const extra = modal.querySelector('#setup-solo-extra');
     if (extra) extra.hidden = event.target.value !== 'solo';
+  } else if (event.target.matches('[name="soloCount"]')) {
+    const nextN = Number(event.target.value);
+    if ([2, 3, 4].includes(nextN)) {
+      setupDraftCount = nextN;
+      const heading = modal.querySelector('#setup-solo-extra h3:nth-of-type(2)');
+      if (heading) heading.textContent = '电脑难度' + (setupDraftCount > 2 ? '（一键统一设置）' : '');
+      renderSetupRoster();
+    }
+  } else if (event.target.matches('[name="difficulty"]')) {
+    const d = event.target.value;
+    if (AI_DIFFICULTIES[d]) {
+      setupDraftRoster = [d, d, d];
+      renderSetupRoster();
+    }
+  } else if (event.target.matches('.roster-select')) {
+    const slot = Number(event.target.dataset.slot);
+    const d = event.target.value;
+    if (slot >= 0 && slot < 3 && AI_DIFFICULTIES[d]) {
+      setupDraftRoster[slot] = d;
+      renderSetupRoster();
+    }
   }
 });
 
@@ -946,8 +1107,8 @@ document.addEventListener('click', event => {
     case 'start': {
       const choice = modal.querySelector('[name="mode"]:checked')?.value;
       if (!Object.hasOwn(modes, choice)) return;
-      const chosenDiff = modal.querySelector('[name="difficulty"]:checked')?.value || aiDifficulty;
-      state = start(choice, chosenDiff);
+      const chosenCount = Number(modal.querySelector('[name="soloCount"]:checked')?.value) || setupDraftCount;
+      state = start(choice, { soloCount: chosenCount, roster: setupDraftRoster.slice() });
       localState = state;
       selected = emptyPool();
       teamTab = 'inventory';

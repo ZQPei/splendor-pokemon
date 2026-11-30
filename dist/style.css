@@ -487,6 +487,7 @@ img { display: block; max-width: 100%; }
 .history ol { margin: 5px 0 0; padding-left: 18px; }
 .history li { margin-bottom: 4px; }
 dialog { border: 1px solid #d3dfd4; border-radius: 17px; padding: 19px; width: min(460px,calc(100% - 26px)); max-height: 88dvh; overscroll-behavior: contain; background: var(--surface); color: var(--ink); box-shadow: 0 15px 70px #162b254a; }
+dialog:has(#setup-solo-extra) { width: min(540px, calc(100% - 26px)); }
 dialog::backdrop { background: #172b24aa; backdrop-filter: blur(3px); }
 .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; margin-bottom: 12px; }
 .modal-head h2 { font-size: 22px; }
@@ -497,8 +498,8 @@ dialog::backdrop { background: #172b24aa; backdrop-filter: blur(3px); }
 .card-detail p { font-size: 13px; margin: 4px 0 7px; }
 .rules li { margin-bottom: 8px; }
 .rules p a { color: var(--green); }
-.setup-options { display: grid; gap: 7px; margin-block: 10px; }
-.setup-options label { display: flex; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.setup-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-block: 8px; }
+.setup-options label { display: flex; gap: 6px; align-items: center; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; font-size: 12.5px; }
 .setup-options label:has(input:checked) { border-color: #548b66; background: #edf5e5; }
 hr { border: 0; border-top: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -724,8 +725,100 @@ hr { border: 0; border-top: 1px solid var(--line); }
 
 /* AI Difficulty & Roguelike Relics UI */
 .setup-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.setup-section h3 { font-size: 13px; margin-bottom: 7px; }
-.diff-grid { display: grid; gap: 6px; }
+.setup-section h3 { font-size: 13px; margin: 10px 0 6px; }
+.setup-section h3:first-child { margin-top: 0; }
+.count-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
+.count-opt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  background: #fafbf6;
+}
+.count-opt:has(input:checked) { border-color: #327a57; background: #e8f4e2; }
+.count-opt span { display: grid; gap: 1px; min-width: 0; }
+.count-opt strong { font-size: 12.5px; line-height: 1.2; }
+.count-opt small { font-size: 10px; color: var(--muted); line-height: 1.25; }
+.diff-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.setup-roster {
+  margin-top: 9px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: #f5f8f0;
+  border: 1px solid var(--line);
+}
+.roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.roster-bp { color: #1f6b47; font-size: 12px; }
+.roster-list { display: grid; gap: 6px; }
+.roster-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid #e1e8dc;
+}
+.roster-avatar {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #eef4e9;
+  padding: 2px;
+}
+.roster-who { display: grid; gap: 1px; min-width: 0; }
+.roster-who strong { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.roster-who small { font-size: 12.5px; color: var(--ink); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-select {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  background: #f6f9f2;
+  border: 1px solid #bfd0be;
+  border-radius: 6px;
+  padding: 4px 6px;
+  min-height: 30px;
+  cursor: pointer;
+}
+.roster-select:focus-visible { outline: 2px solid #327a57; outline-offset: 1px; }
+
+/* Compact 2x2 trainer grid when 3-4 players are in the match */
+.trainer-list.multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.trainer-list.multi .trainer {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 5px;
+  padding: 5px 6px;
+}
+.trainer-list.multi .avatar { width: 28px; height: 28px; }
+.trainer-list.multi .who { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.trainer-list.multi .trainer-counts { gap: 4px; font-size: 9.5px; flex-wrap: nowrap; }
+.trainer-list.multi .trainer-points { font-size: 16px; }
+@media (max-width: 460px) {
+  .setup-options, .diff-grid, .count-grid { grid-template-columns: 1fr; }
+  .trainer-list.multi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .trainer-list.multi .trainer { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 3px; padding: 4px; }
+  .trainer-list.multi .avatar { width: 22px; height: 22px; }
+  .trainer-list.multi .who { font-size: 10.5px; }
+  .trainer-list.multi .trainer-counts { font-size: 8.5px; gap: 3px; }
+  .trainer-list.multi .trainer-points { font-size: 14px; }
+}
 .diff-opt {
   display: flex;
   gap: 8px;

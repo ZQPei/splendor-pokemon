@@ -37,6 +37,8 @@ function makePlayer(seed) {
     id: seed.id,
     name: seed.name,
     isAI: seed.isAI,
+    ...(seed.aiDifficulty ? { aiDifficulty: seed.aiDifficulty } : {}),
+    ...(seed.avatarId ? { avatarId: seed.avatarId } : {}),
     tokens: emptyPool(),
     purchased: [],
     reserved: [],
