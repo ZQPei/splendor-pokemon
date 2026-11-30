@@ -53,7 +53,7 @@ const server = createServer(async (request, response) => {
     if (url.pathname.startsWith('/api/')) return await api(request, response, url);
     if (!['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, '请求方式无效。');
     const relative = url.pathname.replace(/^\/splendor-pokemon\/dist\//, '/').slice(1) || 'index.html';
-    if (!/^(?:index\.html|style\.css|(?:app|online)\.mjs|(?:ai|engine|data)\/[a-z-]+\.mjs|assets\/\d+\.webp)$/.test(relative)) {
+    if (!/^(?:index\.html|style\.css|(?:app|online|audio)\.mjs|(?:ai|engine|data)\/[a-z-]+\.mjs|assets\/\d+\.webp)$/.test(relative)) {
       throw new RequestError(404, '没有找到这个页面。');
     }
     const content = await readFile(new URL('./dist/' + relative, import.meta.url));

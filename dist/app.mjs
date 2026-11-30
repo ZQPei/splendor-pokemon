@@ -1,4 +1,5 @@
 import { CARDS } from './data/cards.mjs';
+import { audio, BGM_TRACKS } from './audio.mjs';
 import {
   AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, BLIND_BOX_COST, MAX_EQUIPPED_RELICS, MULTI_AI_BP_MULT,
   RELICS, RELIC_MAP, applyOpeningRelics, calcSoloBpReward, pickRivalProfile, rollVictoryChoices,
@@ -635,11 +636,17 @@ function commit(action) {
     return;
   }
   if (message) state.log.splice(before.log.length, 0, message);
+  if (action?.type === 'TAKE_THREE' || action?.type === 'TAKE_TWO') audio.playTake();
+  else if (action?.type === 'RESERVE') audio.playReserve();
+  else if (action?.type === 'BUY') audio.playCapture(byId.get(action.source.cardId)?.kind !== 'normal');
+  else if (action?.type === 'EVOLVE') audio.playEvolve();
   selected = emptyPool();
   if (mode !== 'solo' && state.currentPlayerIndex !== before.currentPlayerIndex) teamTab = 'inventory';
   if (action?.type === 'RESERVE' && !before.players[before.currentPlayerIndex].isAI &&
       (mode === 'solo' || state.currentPlayerIndex === before.currentPlayerIndex)) teamTab = 'reserved';
   if (state.isGameOver && !before.isGameOver) {
+    const endWinners = gameWinners(state);
+    audio.playVictory(endWinners.some(w => !w.isAI));
     for (const person of state.players.filter(entry => !entry.isAI)) {
       for (const card of [...person.purchased, ...person.evolved]) discovered.add(card.speciesId);
     }
@@ -699,6 +706,7 @@ function selectBall(color) {
     }
   }
   renderSupply();
+  audio.playBall(Math.max(0, totalTokens(selected) - 1));
   supply.querySelector('[data-color="' + color + '"]').focus({ preventScroll: true });
 }
 
@@ -995,7 +1003,57 @@ modal.addEventListener('change', event => {
   }
 });
 
+function syncAudioUi(snap = audio.getState()) {
+  const toggleBtn = document.querySelector('#bgm-toggle');
+  const label = document.querySelector('#bgm-track-label');
+  const pill = document.querySelector('.audio-pill');
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-pressed', String(snap.bgm));
+    toggleBtn.textContent = snap.bgm ? '🎵' : '🔇';
+    toggleBtn.title = snap.bgm ? '点击关闭背景音乐（当前：' + snap.track.name + '）' : '点击开启背景音乐';
+  }
+  if (label) label.textContent = snap.bgm ? snap.track.shortName : '静音';
+  if (pill) pill.classList.toggle('is-muted', !snap.bgm);
+}
+
+function showAudioModal() {
+  const snap = audio.getState();
+  const trackDesc = {
+    pallet: '温暖治愈的 G 大调八音盒与电钢，适合轻松构筑',
+    viridian: '轻快跳跃的关都冒险旋律，节奏明快有活力',
+    champion: '沉稳昂扬的 D 小调策略对决风，激战氛围拉满',
+  };
+  const body = '<div class="audio-modal">' +
+    '<div class="audio-toggles">' +
+      '<button type="button" class="audio-switch' + (snap.bgm ? ' on' : '') + '" data-do="bgm-toggle-modal">' +
+        '<span>' + (snap.bgm ? '🎵 背景音乐：开启' : '🔇 背景音乐：关闭') + '</span></button>' +
+      '<button type="button" class="audio-switch' + (snap.sfx ? ' on' : '') + '" data-do="sfx-toggle-modal">' +
+        '<span>' + (snap.sfx ? '🔔 互动音效：开启' : '🔕 互动音效：关闭') + '</span></button>' +
+    '</div>' +
+    '<label class="volume-row"><span>主音量 <strong id="volume-pct">' + Math.round(snap.volume * 100) + '%</strong></span>' +
+      '<input id="bgm-volume" type="range" min="5" max="100" step="5" value="' + Math.round(snap.volume * 100) + '"></label>' +
+    '<div class="track-section"><h3>关都原创配乐</h3><div class="track-list">' +
+    BGM_TRACKS.map(t => {
+      const active = snap.track.id === t.id && snap.bgm;
+      return '<button type="button" class="track-card' + (active ? ' active' : '') + '" data-do="pick-track" data-id="' + t.id + '">' +
+        '<strong>' + (active ? '▶ ' : '♪ ') + esc(t.name) + '</strong>' +
+        '<small>' + esc(trackDesc[t.id] || '') + '</small></button>';
+    }).join('') +
+    '</div></div></div>';
+  showDialog('背景音乐与音效', body, '<button class="primary" type="button" data-do="close">完成</button>');
+}
+
+audio.onChange(syncAudioUi);
+syncAudioUi();
+
 modal.addEventListener('input', event => {
+  if (event.target.matches('#bgm-volume')) {
+    const pct = Number(event.target.value);
+    audio.setVolume(pct / 100);
+    const lbl = modal.querySelector('#volume-pct');
+    if (lbl) lbl.textContent = pct + '%';
+    return;
+  }
   if (!event.target.matches('.pay-input')) return;
   const button = modal.querySelector('[data-do="capture"]');
   const payment = modalPayment(byId.get(button.dataset.id));
@@ -1048,6 +1106,11 @@ document.addEventListener('click', event => {
       renderCatalog();
       return;
     case 'rules': showRules(); return;
+    case 'bgm-toggle': audio.toggleBgm(); return;
+    case 'bgm-menu': showAudioModal(); return;
+    case 'bgm-toggle-modal': audio.toggleBgm(); showAudioModal(); return;
+    case 'sfx-toggle-modal': audio.toggleSfx(); showAudioModal(); return;
+    case 'pick-track': audio.setTrack(id); showAudioModal(); return;
     case 'relics': showRelics(); return;
     case 'dex': showDex(); return;
     case 'trainer': showTrainer(Number(id)); return;

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#142b24">
   <meta name="description" content="关都主题的璀璨宝石宝可梦网页版。收集精灵球、捕捉和进化宝可梦。">
   <title>璀璨宝石 · 宝可梦</title>
-  <link rel="stylesheet" href="./style.css?v=6">
+  <link rel="stylesheet" href="./style.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +22,10 @@
         <button type="button" class="nav-link" data-do="rules"><span class="help-icon" aria-hidden="true">?</span> 规则</button>
         <button type="button" class="new-game" data-do="setup"><span aria-hidden="true">＋</span> 新对局</button>
       </nav>
+      <div class="audio-pill" role="group" aria-label="背景音乐控制">
+        <button id="bgm-toggle" type="button" class="audio-btn" data-do="bgm-toggle" aria-pressed="true" title="开关背景音乐">🎵</button>
+        <button id="bgm-menu" type="button" class="audio-track-btn" data-do="bgm-menu" title="切换背景音乐与音效设置"><span id="bgm-track-label">晨风</span></button>
+      </div>
     </div>
   </header>
   <main id="home-screen" class="shell">
@@ -98,6 +102,6 @@
   </main>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div id="announcement" class="sr-only" role="status"></div>
-  <script type="module" src="./app.mjs?v=6"></script>
+  <script type="module" src="./app.mjs?v=7"></script>
 </body>
 </html>

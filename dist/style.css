@@ -899,4 +899,83 @@ hr { border: 0; border-top: 1px solid var(--line); }
 .relic-card p { font-size: 11px; color: var(--muted); line-height: 1.4; }
 .victory-reward { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reward-title { font-weight: 800; font-size: 14px; color: var(--green); margin-bottom: 4px; }
-@media (max-width: 460px) { .relic-grid { grid-template-columns: 1fr; } .meta-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Background Music & Audio Controls */
+.audio-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #4d705e;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.audio-pill.is-muted { opacity: .72; border-color: #3a5246; }
+.audio-btn, .audio-track-btn {
+  border: 0;
+  background: transparent;
+  color: #edf5ea;
+  min-height: 31px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background .15s;
+}
+.audio-btn { padding: 4px 8px 4px 10px; font-size: 13px; }
+.audio-track-btn {
+  padding: 4px 10px 4px 7px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cde3c8;
+}
+.audio-btn:hover, .audio-track-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.audio-modal { display: grid; gap: 12px; }
+.audio-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.audio-switch {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #f5f7f1;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.audio-switch.on {
+  border-color: #36805c;
+  background: #e7f4e2;
+  color: #1c5a3c;
+}
+.volume-row {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f5f8f0;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 650;
+}
+.volume-row > span { display: flex; justify-content: space-between; align-items: center; }
+.volume-row input[type="range"] { width: 100%; accent-color: #257a4f; cursor: pointer; }
+.track-section h3 { font-size: 13px; margin-bottom: 6px; }
+.track-list { display: grid; gap: 6px; }
+.track-card {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fafbf6;
+  text-align: left;
+}
+.track-card strong { font-size: 13px; color: var(--ink); }
+.track-card small { font-size: 11px; color: var(--muted); }
+.track-card:hover { border-color: #629d76; background: #f1f8ec; }
+.track-card.active {
+  border-color: #257a4f;
+  background: #e5f4de;
+  box-shadow: 0 0 0 1px #8bc995;
+}
+.track-card.active strong { color: #19593a; }
+
+@media (max-width: 460px) { .relic-grid { grid-template-columns: 1fr; } .meta-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audio-toggles { grid-template-columns: 1fr; } }
