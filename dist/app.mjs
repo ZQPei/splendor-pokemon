@@ -1,5 +1,5 @@
 import { CARDS } from './data/cards.mjs';
-import { audio, BGM_TRACKS } from './audio.mjs';
+import { audio, BGM_TRACKS } from './audio.mjs?v=8';
 import {
   AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, BLIND_BOX_COST, MAX_EQUIPPED_RELICS, MULTI_AI_BP_MULT,
   RELICS, RELIC_MAP, applyOpeningRelics, calcSoloBpReward, pickRivalProfile, rollVictoryChoices,
@@ -1008,12 +1008,19 @@ function syncAudioUi(snap = audio.getState()) {
   const label = document.querySelector('#bgm-track-label');
   const pill = document.querySelector('.audio-pill');
   if (toggleBtn) {
-    toggleBtn.setAttribute('aria-pressed', String(snap.bgm));
-    toggleBtn.textContent = snap.bgm ? '🎵' : '🔇';
-    toggleBtn.title = snap.bgm ? '点击关闭背景音乐（当前：' + snap.track.name + '）' : '点击开启背景音乐';
+    toggleBtn.setAttribute('aria-pressed', String(snap.playing));
+    toggleBtn.textContent = snap.playing ? '🎵' : snap.waitingUnlock ? '▶' : '🔇';
+    toggleBtn.title = snap.playing
+      ? '正在播放：' + snap.track.name + '（点击暂停）'
+      : snap.waitingUnlock
+        ? '点击开启背景音乐：' + snap.track.name
+        : '背景音乐已关闭（点击开启）';
   }
   if (label) label.textContent = snap.bgm ? snap.track.shortName : '静音';
-  if (pill) pill.classList.toggle('is-muted', !snap.bgm);
+  if (pill) {
+    pill.classList.toggle('is-muted', !snap.bgm);
+    pill.classList.toggle('is-playing', snap.playing);
+  }
 }
 
 function showAudioModal() {

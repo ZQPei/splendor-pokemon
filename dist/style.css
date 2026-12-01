@@ -911,6 +911,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
   flex-shrink: 0;
 }
 .audio-pill.is-muted { opacity: .72; border-color: #3a5246; }
+.audio-pill.is-playing { border-color: #6cc992; background: rgba(74, 222, 128, 0.14); }
 .audio-btn, .audio-track-btn {
   border: 0;
   background: transparent;
