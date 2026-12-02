@@ -1,9 +1,9 @@
 import { CARDS } from './data/cards.mjs';
 import { audio, BGM_TRACKS } from './audio.mjs?v=8';
 import {
-  AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, BLIND_BOX_COST, MAX_EQUIPPED_RELICS, MULTI_AI_BP_MULT,
-  RELICS, RELIC_MAP, applyOpeningRelics, calcSoloBpReward, pickRivalProfile, rollVictoryChoices,
-} from './data/relics.mjs';
+  ACHIEVEMENTS, ACHIEVEMENT_MAP, AI_DIFFICULTIES, AI_DIFFICULTY_ORDER, MULTI_AI_PTS_MULT,
+  calcSoloPointsReward, evaluateNewAchievements, pickRivalProfile,
+} from './data/relics.mjs?v=9';
 import { createAiPolicy } from './ai/heuristic.mjs';
 import { attachOnline, dismissRoomUrl, inviteFields, openOnline, sendRoomAction } from './online.mjs';
 import {
@@ -51,9 +51,9 @@ const avatarIds = [25, 133, 4, 7];
 
 function restoreMeta() {
   const base = {
-    bp: 0, wins: 0, streak: 0, bestStreak: 0,
+    wins: 0, streak: 0, bestStreak: 0,
     difficulty: 'hard', soloCount: 2, aiRoster: ['hard', 'hard', 'hard'],
-    unlocked: [], equipped: [], beaten: [],
+    achievements: [], beaten: [],
   };
   try {
     const raw = JSON.parse(localStorage.getItem(metaKey) || 'null');
@@ -64,15 +64,13 @@ function restoreMeta() {
       AI_DIFFICULTIES[raw.aiRoster?.[i]] ? raw.aiRoster[i] : diff
     );
     return {
-      bp: Math.max(0, Number(raw.bp) || 0),
       wins: Math.max(0, Number(raw.wins) || 0),
       streak: Math.max(0, Number(raw.streak) || 0),
       bestStreak: Math.max(0, Number(raw.bestStreak) || 0),
       difficulty: diff,
       soloCount: sc,
       aiRoster: roster,
-      unlocked: Array.isArray(raw.unlocked) ? raw.unlocked.filter(id => RELIC_MAP[id]) : [],
-      equipped: Array.isArray(raw.equipped) ? raw.equipped.filter(id => RELIC_MAP[id]).slice(0, MAX_EQUIPPED_RELICS) : [],
+      achievements: Array.isArray(raw.achievements) ? raw.achievements.filter(id => ACHIEVEMENT_MAP[id]) : [],
       beaten: Array.isArray(raw.beaten) ? raw.beaten.filter(id => AI_DIFFICULTIES[id]) : [],
     };
   } catch {
@@ -90,7 +88,8 @@ let aiDifficulty = meta.difficulty;
 let soloCount = meta.soloCount;
 let soloRoster = meta.aiRoster.slice();
 const aiPolicies = Object.fromEntries(AI_DIFFICULTY_ORDER.map(key => [key, createAiPolicy(key)]));
-let pendingVictoryReward = null; // { bpEarned, baseBp, streakBonus, playerCount, choices, claimed }
+let humanReservedInMatch = false;
+let lastVictorySummary = null; // { basePts, streakBonus, achPts, totalPts, playerCount, newAchievements, syncStatus }
 const discovered = new Set();
 let state = restore();
 let localState = state;
@@ -137,7 +136,8 @@ function start(nextMode, opts = {}) {
     meta.aiRoster = nextRoster.slice();
     saveMeta();
   }
-  pendingVictoryReward = null;
+  lastVictorySummary = null;
+  humanReservedInMatch = false;
   const count = mode === 'solo' ? soloCount : Number(mode);
   const usedNames = new Set(['你']);
   const players = Array.from({ length: count }, (_, index) => {
@@ -157,11 +157,7 @@ function start(nextMode, opts = {}) {
       avatarId: profile.avatarId,
     };
   });
-  const game = createGame({ players, cards: CARDS, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
-  if (mode === 'solo' && meta.equipped.length) {
-    applyOpeningRelics(game, meta.equipped);
-  }
-  return game;
+  return createGame({ players, cards: CARDS, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
 }
 
 function restore() {
@@ -437,6 +433,7 @@ function renderMarket() {
 
 function renderTrainers() {
   const isMulti = state.players.length >= 3;
+  const hubSnap = window.HubMember?.getState?.();
   trainers.innerHTML = '<div class="panel-heading"><h2>训练家</h2><span>终局门槛 ' + WIN_THRESHOLD +
     ' 分</span></div><div class="trainer-list' + (isMulti ? ' multi' : '') + '">' +
     state.players.map((person, index) => {
@@ -444,11 +441,18 @@ function renderTrainers() {
       const diffSpec = AI_DIFFICULTIES[diffKey];
       const avId = person.avatarId ?? (person.isAI ? diffSpec?.avatarId ?? 133 : avatarIds[index]);
       const diffBadge = person.isAI ? ' · ' + diffSpec.shortName : '';
+      const isMeSolo = !networkGame && mode === 'solo' && index === 0;
+      const isMeOnline = networkGame && person.id === remoteRoom.you;
+      const useMember = (isMeSolo || isMeOnline) && hubSnap?.isMember && window.HubMember;
+      const avatarHtml = useMember
+        ? window.HubMember.renderAvatarHtml({ size: isMulti ? 28 : 34 })
+        : '<img class="avatar" alt="" src="' + artwork(avId) + '">';
+      const displayName = useMember && isMeSolo ? hubSnap.user.nickname : person.name;
       return '<button type="button" data-do="trainer" data-id="' + index + '" class="trainer' +
         (state.currentPlayerIndex === index && !state.isGameOver ? ' active' : '') +
-        '"><img class="avatar" alt="" src="' + artwork(avId) + '"><span><span class="who">' +
-        esc(person.name) + diffBadge +
-        (networkGame && person.id === remoteRoom.you ? ' · 你' : '') + '</span><span class="trainer-counts"><span>球 ' +
+        '">' + avatarHtml + '<span><span class="who">' +
+        esc(displayName) + diffBadge +
+        (isMeOnline ? ' · 你' : '') + '</span><span class="trainer-counts"><span>球 ' +
         totalTokens(person.tokens) + '</span><span>保留 ' + person.reserved.length + '</span><span>进化 ' +
         person.evolved.length + '</span></span></span><span class="trainer-points">' + person.points +
         ' <small>分</small></span></button>';
@@ -554,17 +558,10 @@ function renderTeam() {
         ? '<div class="hand-grid">' + me.reserved.map(card => cardButton(card, 'reserved')).join('') + '</div>'
         : '<p class="empty-state">暂无保留卡牌</p>') + '</div>'
     : '';
-  const activeRelics = (!networkGame && Array.isArray(me.relics) && me.relics.length)
-    ? '<div class="active-relics" aria-label="已装备肉鸽遗物">' + me.relics.map(id => {
-        const r = RELIC_MAP[id];
-        return r ? '<span class="relic-chip" title="' + esc(r.desc) + '">' + r.icon + ' ' + esc(r.name) + '</span>' : '';
-      }).join('') + '</div>'
-    : '';
   const history = state.log.slice(-8).reverse();
   const wasOpen = team.querySelector('details')?.open;
   team.innerHTML = '<div class="panel-heading"><h2>' + (networkGame || me.name === '你' ? '我的队伍' : esc(me.name) + '的队伍') +
     '</h2><span>' + totalTokens(me.tokens) + ' / ' + HAND_LIMIT + ' 球</span></div>' +
-    activeRelics +
     '<div class="team-section">' + tableauGrid(me) + '</div>' +
     reservedHtml +
     (history.length ? '<details class="history"' + (wasOpen ? ' open' : '') + '><summary>对局记录</summary><ol>' +
@@ -642,8 +639,10 @@ function commit(action) {
   else if (action?.type === 'EVOLVE') audio.playEvolve();
   selected = emptyPool();
   if (mode !== 'solo' && state.currentPlayerIndex !== before.currentPlayerIndex) teamTab = 'inventory';
-  if (action?.type === 'RESERVE' && !before.players[before.currentPlayerIndex].isAI &&
-      (mode === 'solo' || state.currentPlayerIndex === before.currentPlayerIndex)) teamTab = 'reserved';
+  if (action?.type === 'RESERVE' && !before.players[before.currentPlayerIndex].isAI) {
+    humanReservedInMatch = true;
+    if (mode === 'solo' || state.currentPlayerIndex === before.currentPlayerIndex) teamTab = 'reserved';
+  }
   if (state.isGameOver && !before.isGameOver) {
     const endWinners = gameWinners(state);
     audio.playVictory(endWinners.some(w => !w.isAI));
@@ -663,21 +662,60 @@ function commit(action) {
         for (const d of aiDiffList) {
           if (!meta.beaten.includes(d)) meta.beaten.push(d);
         }
-        const baseBp = calcSoloBpReward(aiDiffList);
-        const streakBonus = Math.min(40, (meta.streak - 1) * 10);
-        const bpEarned = baseBp + streakBonus;
-        meta.bp += bpEarned;
-        pendingVictoryReward = {
-          bpEarned,
-          baseBp,
+        const basePts = calcSoloPointsReward(aiDiffList);
+        const streakBonus = Math.min(10, (meta.streak - 1) * 2);
+        const newAchievements = evaluateNewAchievements({
+          state,
+          human: state.players[0],
+          humanWon: true,
+          streak: meta.streak,
+          roundNum: roundNumber(),
+          aiDiffList,
+          reservedInMatch: humanReservedInMatch,
+          unlocked: meta.achievements,
+        });
+        for (const ach of newAchievements) {
+          if (!meta.achievements.includes(ach.id)) meta.achievements.push(ach.id);
+        }
+        const achPts = newAchievements.reduce((s, a) => s + a.reward, 0);
+        const totalPts = basePts + streakBonus + achPts;
+        lastVictorySummary = {
+          basePts,
           streakBonus,
+          achPts,
+          totalPts,
           playerCount: state.players.length,
-          choices: rollVictoryChoices(meta.unlocked),
-          claimed: false,
+          newAchievements,
+          syncText: '正在同步至桌游小馆积分账户…',
         };
+        const matchKey = 'sp:' + state.rngSeed + ':' + state.turnNumber;
+        const reason = '璀璨宝石 ' + state.players.length + '人局胜利' +
+          (newAchievements.length ? '（含' + newAchievements.length + '项成就）' : '');
+        if (window.HubMember?.awardPoints) {
+          void window.HubMember.awardPoints({
+            game: 'splendor-pokemon',
+            delta: Math.min(120, totalPts),
+            reason,
+            dedupKey: matchKey,
+          }).then(res => {
+            if (!lastVictorySummary) return;
+            if (res.mode === 'member') {
+              lastVictorySummary.syncText = res.capped
+                ? '✓ 已入账 +' + res.awarded + ' 积分（已达今日对局上限 ' + res.dailyCap + ' 分，会员总积分：' + (res.user?.points ?? 0) + '）'
+                : '✓ 已同步至会员账号（当前可用积分：🪙 ' + (res.user?.points ?? 0) + '）';
+            } else {
+              lastVictorySummary.syncText = '🪙 游客模式已暂存积分（当前游客暂存 ' + (res.guestPoints ?? 0) + ' 分，注册会员即可永久合并并兑换边框！）';
+            }
+            if (modal.open && modal.querySelector('#victory-sync-status')) {
+              modal.querySelector('#victory-sync-status').textContent = lastVictorySummary.syncText;
+            }
+          });
+        } else {
+          lastVictorySummary.syncText = '🪙 本局赢得 +' + totalPts + ' 积分。';
+        }
       } else {
         meta.streak = 0;
-        pendingVictoryReward = null;
+        lastVictorySummary = null;
       }
       saveMeta();
     }
@@ -786,39 +824,31 @@ function showDeck(tier) {
     '<button class="primary" type="button" data-do="blind" data-id="' + tier + '">确认盲抽</button>');
 }
 
-function showRelics(notice = '') {
-  const lockedCount = RELICS.length - meta.unlocked.length;
-  const canBox = lockedCount > 0 && meta.bp >= BLIND_BOX_COST;
+function showAchievements() {
+  const hubSnap = window.HubMember?.getState?.();
+  const ptsDisplay = hubSnap ? hubSnap.points : 0;
   const statsBar = '<div class="meta-stats">' +
-    '<span><b>' + meta.bp + '</b><small>对战点数 BP</small></span>' +
+    '<span><b>🪙 ' + ptsDisplay + '</b><small>' + (hubSnap?.isMember ? '会员可用积分' : '游客暂存积分') + '</small></span>' +
     '<span><b>' + meta.wins + '</b><small>单人胜场</small></span>' +
     '<span><b>' + meta.streak + ' / ' + meta.bestStreak + '</b><small>连胜 / 最高</small></span>' +
-    '<span><b>' + meta.unlocked.length + ' / ' + RELICS.length + '</b><small>已收集遗物</small></span>' +
+    '<span><b>' + meta.achievements.length + ' / ' + ACHIEVEMENTS.length + '</b><small>已达成成就</small></span>' +
     '</div>';
 
-  const boxRow = lockedCount > 0
-    ? '<div class="relic-box-row"><p class="guidance">战胜电脑可三选一解锁遗物，也可消耗 <strong>' + BLIND_BOX_COST +
-      ' BP</strong> 直接抽取未解锁盲盒（单人模式最多同时装备 ' + MAX_EQUIPPED_RELICS + ' 件）。</p>' +
-      '<button type="button" class="primary" data-do="draw-relic-box"' + disabled(!canBox) + '>盲盒抽取（' +
-      BLIND_BOX_COST + ' BP）</button></div>'
-    : '<p class="guidance">🎉 已集齐全部 ' + RELICS.length + ' 件关都肉鸽遗物！点击已解锁遗物可自由切换装备（最多 ' + MAX_EQUIPPED_RELICS + ' 件）。</p>';
+  const intro = '<p class="guidance" style="margin-bottom:10px;">本游戏采用<strong>100% 公平竞技规则</strong>（无任何开局额外宝石/作弊加成）。赢得电脑对局或首次达成下列挑战成就，均可获得<strong>桌游小馆通用积分</strong>，前往会员商城兑换头像与炫酷边框！</p>';
 
-  const grid = '<div class="relic-grid">' + RELICS.map(r => {
-    const owned = meta.unlocked.includes(r.id);
-    const equipped = meta.equipped.includes(r.id);
-    const rarLabel = r.rarity === 'rare' ? '稀有' : r.rarity === 'uncommon' ? '罕见' : '普通';
-    return '<button type="button" class="relic-card rarity-' + r.rarity + (owned ? ' owned' : ' locked') +
-      (equipped ? ' equipped' : '') + '" data-do="toggle-relic" data-id="' + r.id + '"' + disabled(!owned) + '>' +
-      '<div class="relic-head"><span>' + r.icon + ' <strong>' + esc(r.name) + '</strong></span>' +
-      '<span class="relic-tag">' + (equipped ? '已装备' : owned ? rarLabel : '未解锁') + '</span></div>' +
-      '<p>' + esc(r.desc) + '</p></button>';
+  const grid = '<div class="relic-grid">' + ACHIEVEMENTS.map(a => {
+    const done = meta.achievements.includes(a.id);
+    const rarLabel = a.rarity === 'rare' ? '稀有' : a.rarity === 'uncommon' ? '罕见' : '普通';
+    return '<div class="relic-card rarity-' + a.rarity + (done ? ' equipped' : ' locked') + '">' +
+      '<div class="relic-head"><span>' + a.icon + ' <strong>' + esc(a.name) + '</strong></span>' +
+      '<span class="relic-tag">' + (done ? '✓ 已达成' : '+' + a.reward + ' 积分 · ' + rarLabel) + '</span></div>' +
+      '<p>' + esc(a.desc) + '</p></div>';
   }).join('') + '</div>';
 
-  const actions = (meta.equipped.length
-    ? '<button class="secondary" type="button" data-do="clear-relics">全部卸下（纯净模式）</button>' : '') +
-    '<button class="primary" type="button" data-do="close">完成</button>';
+  const actions = '<button class="secondary" type="button" data-do="member-shop">✨ 前往积分商城</button>' +
+    '<button class="primary" type="button" data-do="close">关闭</button>';
 
-  showDialog('肉鸽遗物与关都战绩', (notice ? '<p class="relic-notice">' + esc(notice) + '</p>' : '') + statsBar + boxRow + grid, actions);
+  showDialog('🏆 关都挑战成就与战绩', statsBar + intro + grid, actions);
 }
 
 let setupDraftCount = soloCount;
@@ -828,16 +858,16 @@ function renderSetupRoster() {
   const host = modal.querySelector('#setup-roster');
   if (!host) return;
   const aiCount = setupDraftCount - 1;
-  const mult = MULTI_AI_BP_MULT[setupDraftCount] ?? 1;
+  const mult = MULTI_AI_PTS_MULT[setupDraftCount] ?? 1;
   const activeSlice = setupDraftRoster.slice(0, aiCount);
   const allSame = activeSlice.every(d => d === activeSlice[0]);
 
   for (const input of modal.querySelectorAll('[name="difficulty"]')) {
     input.checked = allSame && input.value === activeSlice[0];
-    const bpEl = input.closest('.diff-opt')?.querySelector('[data-diff-bp]');
-    if (bpEl) {
-      const val = Math.round((AI_DIFFICULTIES[input.value]?.bpReward ?? 40) * mult);
-      bpEl.textContent = '+' + val + ' BP';
+    const ptsEl = input.closest('.diff-opt')?.querySelector('[data-diff-bp]');
+    if (ptsEl) {
+      const val = Math.max(1, Math.round((AI_DIFFICULTIES[input.value]?.ptsReward ?? 10) * mult));
+      ptsEl.textContent = '+' + val + ' 积分';
     }
   }
 
@@ -852,7 +882,7 @@ function renderSetupRoster() {
     const prof = pickRivalProfile(diff, used);
     const selectOpts = AI_DIFFICULTY_ORDER.map(key =>
       '<option value="' + key + '"' + (key === diff ? ' selected' : '') + '>' +
-        esc(AI_DIFFICULTIES[key].shortName) + '（' + AI_DIFFICULTIES[key].bpReward + '）</option>'
+        esc(AI_DIFFICULTIES[key].shortName) + '（+' + AI_DIFFICULTIES[key].ptsReward + '分）</option>'
     ).join('');
     return '<div class="roster-row">' +
       '<img class="roster-avatar" alt="" src="' + artwork(prof.avatarId) + '">' +
@@ -861,10 +891,10 @@ function renderSetupRoster() {
     '</div>';
   }).join('');
 
-  const estBp = calcSoloBpReward(activeSlice);
+  const estPts = calcSoloPointsReward(activeSlice);
   host.hidden = false;
   host.innerHTML = '<div class="roster-head"><span>各电脑难度（支持混搭）</span><strong class="roster-bp">胜场 +' +
-    estBp + ' BP（×' + mult + '）</strong></div><div class="roster-list">' + rows + '</div>';
+    estPts + ' 积分（×' + mult + '）</strong></div><div class="roster-list">' + rows + '</div>';
 }
 
 function showSetup() {
@@ -876,7 +906,7 @@ function showSetup() {
     [3, '3 人局', '1v2 · 每色5球'],
     [4, '4 人局', '1v3 · 每色7球'],
   ];
-  const mult = MULTI_AI_BP_MULT[setupDraftCount] ?? 1;
+  const mult = MULTI_AI_PTS_MULT[setupDraftCount] ?? 1;
   const activeSlice = setupDraftRoster.slice(0, setupDraftCount - 1);
   const allSame = activeSlice.every(d => d === activeSlice[0]);
 
@@ -890,17 +920,14 @@ function showSetup() {
     AI_DIFFICULTY_ORDER.map(key => {
       const d = AI_DIFFICULTIES[key];
       const beaten = meta.beaten.includes(key) ? ' ✓' : '';
-      const bpVal = Math.round(d.bpReward * mult);
+      const ptsVal = Math.max(1, Math.round(d.ptsReward * mult));
       return '<label class="diff-opt"><input type="radio" name="difficulty" value="' + key + '"' +
         (allSame && activeSlice[0] === key ? ' checked' : '') + '><span><strong>' + esc(d.name) + beaten +
-        ' <small data-diff-bp>+' + bpVal + ' BP</small></strong><small>' + esc(d.desc) + '</small></span></label>';
+        ' <small data-diff-bp>+' + ptsVal + ' 积分</small></strong><small>' + esc(d.desc) + '</small></span></label>';
     }).join('') + '</div>' +
     '<div id="setup-roster" class="setup-roster" hidden></div>' +
-    '<div class="setup-relics-bar"><span>当前装备遗物（' + meta.equipped.length + '/' + MAX_EQUIPPED_RELICS + '）：' +
-    (meta.equipped.length
-      ? meta.equipped.map(id => RELIC_MAP[id].icon + RELIC_MAP[id].name).join('、')
-      : '无（纯净公平对战）') +
-    '</span><button type="button" class="secondary" data-do="relics">配置遗物</button></div></div>';
+    '<div class="setup-relics-bar"><span>⚖️ 纯粹公平竞技 · 胜场与成就可赚取<strong>桌游小馆积分</strong>兑换边框</span>' +
+    '<button type="button" class="secondary" data-do="achievements">查看成就</button></div></div>';
 
   showDialog('新对局', '<p>' + (state ? '开始新对局会替换当前自动存档。' : '选择对战模式、人数与电脑难度。') + '</p><div class="setup-options">' +
     options.map(([id, label]) => '<label><input type="radio" name="mode" value="' + id + '"' +
@@ -918,7 +945,7 @@ function showRules() {
     '<li>点击展示区或自己保留区的卡可以捕捉。队伍的永久加成抵扣同色费用，大师球可以补普通球缺口。稀有和传说卡上标明的大师球费用必须用大师球支付。</li>' +
     '<li>如超过 10 个球，先归还多出的球。回合末最多进化一次，需满足永久加成条件，进化目标须在展示区或自己的保留区。</li>' +
     '<li>有人达到 18 分后，完成本轮再结算。分数相同时按进化次数、正面朝上的已捕捉卡数依次比较。</li>' +
-    '<li>单人挑战电脑支持 2–4 人局与 4 档难度（3–4 人局可混搭各电脑难度，并享多人 BP 加成），获胜可赢得对战点数（BP）与 3 选 1 肉鸽遗物，可在「遗物」界面自由搭配或切换纯净模式。</li>' +
+    '<li>单人挑战电脑采用 100% 公平规则，支持 2–4 人局与 4 档难度混搭。获胜与达成挑战成就可赚取桌游小馆通用积分，登录会员后可在积分商城兑换专属头像、边框与称号。</li>' +
     '</ol><p class="guidance">进度保存在当前浏览器。<br>插画来自 ' +
     '<a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener">PokéAPI 图库</a>。</p></div>');
 }
@@ -935,37 +962,28 @@ function showResults() {
   }).join('');
 
   let rewardBlock = '';
-  if (!networkGame && mode === 'solo' && pendingVictoryReward) {
-    const r = pendingVictoryReward;
-    const countTag = r.playerCount >= 3 ? r.playerCount + ' 人局 ×' + (MULTI_AI_BP_MULT[r.playerCount] ?? 1) + ' · ' : '';
-    const bpText = '获得 <strong>+' + r.bpEarned + ' BP</strong>（' + countTag + '基础 +' + r.baseBp +
-      (r.streakBonus ? ' · ' + meta.streak + ' 连胜加成 +' + r.streakBonus : '') + '）';
-    if (!r.claimed) {
-      rewardBlock = '<div class="victory-reward"><p class="reward-title">🎁 胜利战利品 · 肉鸽三选一</p>' +
-        '<p class="guidance">' + bpText + '。点击选择 1 项奖励带入后续冒险：</p><div class="reward-choices">' +
-        r.choices.map((ch, idx) => {
-          if (ch.kind === 'relic') {
-            const rel = ch.relic;
-            return '<button type="button" class="relic-card owned rarity-' + rel.rarity + '" data-do="claim-reward" data-id="' + idx + '">' +
-              '<div class="relic-head"><span>' + rel.icon + ' <strong>' + esc(rel.name) + '</strong></span><span class="relic-tag">解锁遗物</span></div>' +
-              '<p>' + esc(rel.desc) + '</p></button>';
-          }
-          return '<button type="button" class="relic-card owned rarity-uncommon" data-do="claim-reward" data-id="' + idx + '">' +
-            '<div class="relic-head"><span>' + ch.icon + ' <strong>' + esc(ch.name) + '</strong></span><span class="relic-tag">BP赏金</span></div>' +
-            '<p>' + esc(ch.desc) + '</p></button>';
-        }).join('') + '</div></div>';
-    } else {
-      rewardBlock = '<div class="victory-reward"><p class="relic-notice">✓ 已领取战利品：' + esc(r.claimedText) +
-        '（当前共 ' + meta.bp + ' BP · ' + meta.streak + ' 连胜）</p></div>';
-    }
+  if (!networkGame && mode === 'solo' && lastVictorySummary) {
+    const r = lastVictorySummary;
+    const countTag = r.playerCount >= 3 ? r.playerCount + ' 人局 ×' + (MULTI_AI_PTS_MULT[r.playerCount] ?? 1) + ' · ' : '';
+    const detailText = '本局赢得 <strong>+' + r.totalPts + ' 积分</strong>（' + countTag + '胜场 +' + r.basePts +
+      (r.streakBonus ? ' · ' + meta.streak + ' 连胜 +' + r.streakBonus : '') +
+      (r.achPts ? ' · 新成就 +' + r.achPts : '') + '）';
+    const achHtml = r.newAchievements.length
+      ? '<div class="active-relics" style="margin-top:8px;">' + r.newAchievements.map(a =>
+          '<span class="relic-chip">' + a.icon + ' 新成就：' + esc(a.name) + ' +' + a.reward + '</span>'
+        ).join('') + '</div>'
+      : '';
+    rewardBlock = '<div class="victory-reward"><p class="reward-title">🪙 桌游小馆积分入账</p>' +
+      '<p class="guidance">' + detailText + '</p>' + achHtml +
+      '<p class="relic-notice" id="victory-sync-status" style="margin-top:8px;">' + esc(r.syncText) + '</p></div>';
   } else if (!networkGame && mode === 'solo') {
-    rewardBlock = '<p class="guidance">连胜已重置。调整人数、难度或搭配肉鸽遗物再战一局吧！</p>';
+    rewardBlock = '<p class="guidance" style="margin-top:8px;">连胜已重置，调整战术再来一局吧！</p>';
   }
 
   showDialog(title, '<div class="rules"><p>' + names + '以 ' + winners[0].points +
     ' 分结束对局。</p><ol>' + scores + '</ol></div>' + rewardBlock,
     networkGame ? '<button class="primary" type="button" data-do="new-room">创建新房间</button>' :
-      '<button class="secondary" type="button" data-do="relics">管理遗物</button>' +
+      '<button class="secondary" type="button" data-do="member-shop">✨ 积分商城</button>' +
       '<button class="primary" type="button" data-do="setup">再玩一局</button>');
 }
 
@@ -1053,6 +1071,27 @@ function showAudioModal() {
 audio.onChange(syncAudioUi);
 syncAudioUi();
 
+function syncMemberUi(snap) {
+  const btn = document.querySelector('#pokemon-member-btn');
+  if (!btn || !window.HubMember) return;
+  const s = snap || window.HubMember.getState();
+  if (s.isMember) {
+    btn.innerHTML = window.HubMember.renderAvatarHtml({ size: 22 }) +
+      '<span class="mb-name">' + esc(s.user.nickname) + '</span>' +
+      '<span class="mb-pts">🪙' + s.user.points + '</span>';
+    btn.title = '桌游小馆会员：' + s.user.nickname + '（点击打开会员中心与积分商城）';
+  } else {
+    btn.innerHTML = '<span>👤 游客</span>' + (s.guestPoints > 0 ? '<span class="mb-pts">🪙' + s.guestPoints + '</span>' : '');
+    btn.title = '游客模式 · 点击注册/登录会员或逛积分商城';
+  }
+  if (screen === 'game' && state) renderTrainers();
+}
+
+if (window.HubMember) {
+  window.HubMember.onChange(syncMemberUi);
+  syncMemberUi();
+}
+
 modal.addEventListener('input', event => {
   if (event.target.matches('#bgm-volume')) {
     const pct = Number(event.target.value);
@@ -1118,62 +1157,20 @@ document.addEventListener('click', event => {
     case 'bgm-toggle-modal': audio.toggleBgm(); showAudioModal(); return;
     case 'sfx-toggle-modal': audio.toggleSfx(); showAudioModal(); return;
     case 'pick-track': audio.setTrack(id); showAudioModal(); return;
-    case 'relics': showRelics(); return;
+    case 'achievements': showAchievements(); return;
+    case 'member':
+      if (modal.open) modal.close();
+      window.HubMember?.openModal('profile');
+      return;
+    case 'member-shop':
+      if (modal.open) modal.close();
+      window.HubMember?.openModal('shop');
+      return;
     case 'dex': showDex(); return;
     case 'trainer': showTrainer(Number(id)); return;
     case 'setup': showSetup(); return;
     case 'results': if (state.isGameOver) showResults(); return;
     case 'close': modal.close(); return;
-    case 'toggle-relic': {
-      if (!meta.unlocked.includes(id)) return;
-      const pos = meta.equipped.indexOf(id);
-      if (pos >= 0) {
-        meta.equipped.splice(pos, 1);
-      } else if (meta.equipped.length >= MAX_EQUIPPED_RELICS) {
-        showRelics('最多同时装备 ' + MAX_EQUIPPED_RELICS + ' 件遗物，请先点击已装备的遗物卸下一件。');
-        return;
-      } else {
-        meta.equipped.push(id);
-      }
-      saveMeta();
-      showRelics();
-      return;
-    }
-    case 'clear-relics':
-      meta.equipped = [];
-      saveMeta();
-      showRelics('已卸下全部遗物（下局单人为纯净公平模式）。');
-      return;
-    case 'draw-relic-box': {
-      const locked = RELICS.filter(r => !meta.unlocked.includes(r.id));
-      if (!locked.length || meta.bp < BLIND_BOX_COST) return;
-      meta.bp -= BLIND_BOX_COST;
-      const picked = locked[Math.floor(Math.random() * locked.length)];
-      meta.unlocked.push(picked.id);
-      if (meta.equipped.length < MAX_EQUIPPED_RELICS) meta.equipped.push(picked.id);
-      saveMeta();
-      showRelics('🎁 盲盒开出新遗物：' + picked.icon + ' ' + picked.name + '！');
-      return;
-    }
-    case 'claim-reward': {
-      if (!pendingVictoryReward || pendingVictoryReward.claimed) return;
-      const ch = pendingVictoryReward.choices[Number(id)];
-      if (!ch) return;
-      pendingVictoryReward.claimed = true;
-      if (ch.kind === 'relic') {
-        if (!meta.unlocked.includes(ch.relic.id)) meta.unlocked.push(ch.relic.id);
-        if (meta.equipped.length < MAX_EQUIPPED_RELICS && !meta.equipped.includes(ch.relic.id)) {
-          meta.equipped.push(ch.relic.id);
-        }
-        pendingVictoryReward.claimedText = '解锁遗物「' + ch.relic.icon + ' ' + ch.relic.name + '」';
-      } else {
-        meta.bp += ch.amount;
-        pendingVictoryReward.claimedText = ch.name;
-      }
-      saveMeta();
-      showResults();
-      return;
-    }
     case 'start': {
       const choice = modal.querySelector('[name="mode"]:checked')?.value;
       if (!Object.hasOwn(modes, choice)) return;

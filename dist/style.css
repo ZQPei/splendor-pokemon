@@ -979,4 +979,32 @@ hr { border: 0; border-top: 1px solid var(--line); }
 }
 .track-card.active strong { color: #19593a; }
 
+/* Member top-bar pill inside Splendor Pokémon */
+.member-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  border: 1px solid #4d705e;
+  background: rgba(255, 255, 255, 0.08);
+  color: #edf5ea;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.member-bar-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: #84b899; }
+.member-bar-btn .mb-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+.member-bar-btn .mb-pts {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 460px) { .relic-grid { grid-template-columns: 1fr; } .meta-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .audio-toggles { grid-template-columns: 1fr; } }

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#142b24">
   <meta name="description" content="关都主题的璀璨宝石宝可梦网页版。收集精灵球、捕捉和进化宝可梦。">
   <title>璀璨宝石 · 宝可梦</title>
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -17,11 +17,12 @@
         <button type="button" class="nav-link" data-do="home">主菜单</button>
         <button type="button" class="nav-link" data-do="catalog">卡牌列表</button>
         <button type="button" class="nav-link" data-do="invite" hidden>邀请链接</button>
-        <button type="button" class="nav-link" data-do="relics">遗物</button>
+        <button type="button" class="nav-link" data-do="achievements">成就</button>
         <button type="button" class="nav-link" data-do="dex">图鉴</button>
         <button type="button" class="nav-link" data-do="rules"><span class="help-icon" aria-hidden="true">?</span> 规则</button>
         <button type="button" class="new-game" data-do="setup"><span aria-hidden="true">＋</span> 新对局</button>
       </nav>
+      <button id="pokemon-member-btn" type="button" class="member-bar-btn" data-do="member" title="桌游小馆会员中心与积分商城">👤 会员</button>
       <div class="audio-pill" role="group" aria-label="背景音乐控制">
         <button id="bgm-toggle" type="button" class="audio-btn" data-do="bgm-toggle" aria-pressed="true" title="开关背景音乐">🎵</button>
         <button id="bgm-menu" type="button" class="audio-track-btn" data-do="bgm-menu" title="切换背景音乐与音效设置"><span id="bgm-track-label">晨风</span></button>
@@ -41,7 +42,8 @@
         </div>
         <p id="home-save" class="home-save" hidden></p>
         <div class="home-links">
-          <button type="button" class="nav-link" data-do="relics">肉鸽遗物</button>
+          <button type="button" class="nav-link" data-do="achievements">🏆 挑战成就</button>
+          <button type="button" class="nav-link" data-do="member-shop">✨ 积分商城</button>
           <button type="button" class="nav-link" data-do="rules">游戏规则</button>
           <button type="button" class="nav-link" data-do="dex">收集图鉴</button>
         </div>
@@ -102,6 +104,7 @@
   </main>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div id="announcement" class="sr-only" role="status"></div>
-  <script type="module" src="./app.mjs?v=8"></script>
+  <script src="../member-sdk.js?v=1"></script>
+  <script type="module" src="./app.mjs?v=9"></script>
 </body>
 </html>
