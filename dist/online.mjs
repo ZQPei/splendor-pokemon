@@ -71,8 +71,11 @@ export function inviteFields() {
 function renderEntry(id = '') {
   const joining = Boolean(id);
   const lastRoom = readSession()?.id;
+  const memberNick = window.HubMember?.getState?.()?.isMember
+    ? String(window.HubMember.getState().user?.nickname || '').trim()
+    : '';
   content.innerHTML = '<p>' + (joining ? '填写昵称即可加入邀请房间。' : '创建房间后，把邀请链接发给朋友。每局 2–4 人。') +
-    '</p><form class="room-form"><label>你的昵称<input name="name" type="text" maxlength="18" autocomplete="nickname" required></label>' +
+    '</p><form class="room-form"><label>你的昵称<input name="name" type="text" maxlength="18" autocomplete="nickname" value="' + escape(memberNick) + '" required></label>' +
     (joining ? '' : '<label>房间码 <span>（加入已有房间时填写）</span><input name="room" type="text" maxlength="12" autocomplete="off"></label>') +
     '<div class="room-form-actions">' + (joining ? '' :
       '<button type="submit" value="create" class="primary">创建房间</button>') +

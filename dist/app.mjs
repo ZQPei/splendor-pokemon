@@ -79,8 +79,15 @@ function restoreMeta() {
 }
 
 let meta = restoreMeta();
-function saveMeta() {
+const CLOUD_GAME_SLUG = 'splendor-pokemon';
+let localSavedAt = 0;
+let cloudSyncTimer = null;
+let cloudSyncedUserId = '';
+let cloudSyncBadge = ''; // '' | 'syncing' | 'synced'
+
+function saveMeta(skipCloud = false) {
   try { localStorage.setItem(metaKey, JSON.stringify(meta)); } catch {}
+  if (!skipCloud) scheduleCloudSync(false);
 }
 
 let mode = 'solo';
@@ -177,19 +184,158 @@ function restore() {
       });
     }
     for (const species of data.discovered ?? []) if (bySpecies.has(species)) discovered.add(species);
+    localSavedAt = Number(data.savedAt) || 0;
     return data.state;
   } catch {
     return null;
   }
 }
 
-function save() {
+function save(skipCloud = false) {
+  localSavedAt = Date.now();
   try {
-    localStorage.setItem(saveKey, JSON.stringify({ mode, aiDifficulty, state, discovered: [...discovered] }));
+    localStorage.setItem(saveKey, JSON.stringify({
+      mode, aiDifficulty, state, discovered: [...discovered], savedAt: localSavedAt,
+    }));
     saved = true;
   } catch {
     saved = false;
   }
+  if (!skipCloud) scheduleCloudSync(Boolean(state?.isGameOver));
+}
+
+function buildCloudPayload() {
+  return {
+    version: 1,
+    savedAt: localSavedAt || Date.now(),
+    meta: {
+      wins: meta.wins,
+      streak: meta.streak,
+      bestStreak: meta.bestStreak,
+      difficulty: meta.difficulty,
+      soloCount: meta.soloCount,
+      aiRoster: meta.aiRoster.slice(0, 3),
+      achievements: meta.achievements.slice(),
+      beaten: meta.beaten.slice(),
+    },
+    discovered: [...discovered],
+    gameSave: localState && !networkGame ? { mode, aiDifficulty, state: localState } : null,
+  };
+}
+
+function scheduleCloudSync(immediate = false) {
+  if (!window.HubMember?.saveCloudSave) return;
+  const snap = window.HubMember.getState();
+  if (!snap?.isMember) return;
+  clearTimeout(cloudSyncTimer);
+  const run = async () => {
+    cloudSyncBadge = 'syncing';
+    const res = await window.HubMember.saveCloudSave(CLOUD_GAME_SLUG, buildCloudPayload());
+    cloudSyncBadge = res?.ok ? 'synced' : '';
+    if (screen === 'home') renderHome();
+    else if (screen === 'game' && !networkGame) {
+      const el = document.querySelector('#match-summary');
+      if (el) {
+        const modeLabel = mode === 'solo' ? soloSummaryLabel() : modes[mode];
+        el.textContent = modeLabel + ' · 第 ' + roundNumber() + ' 轮' +
+          (cloudSyncBadge === 'synced' ? ' · ☁️ 已云同步' : saved ? ' · 自动保存' : ' · 存档不可用');
+      }
+    }
+  };
+  if (immediate) void run();
+  else cloudSyncTimer = setTimeout(() => { void run(); }, 900);
+}
+
+async function pullCloudSave(userId) {
+  if (!window.HubMember?.loadCloudSave || !userId || cloudSyncedUserId === userId) return;
+  cloudSyncedUserId = userId;
+  const res = await window.HubMember.loadCloudSave(CLOUD_GAME_SLUG);
+  const cloud = res?.save;
+  if (!cloud || typeof cloud !== 'object') {
+    // First time this member plays on cloud: seed cloud with local progress if any
+    if (localState || meta.wins > 0 || meta.achievements.length > 0 || discovered.size > 0) {
+      scheduleCloudSync(true);
+    }
+    return;
+  }
+
+  let needsPushBack = false;
+  const cm = cloud.meta && typeof cloud.meta === 'object' ? cloud.meta : {};
+  const cloudSavedAt = Number(cloud.savedAt) || Number(res.updatedAt) || 0;
+
+  // Lossless union for achievements, beaten difficulties, and discovered Pokédex
+  const prevAchLen = meta.achievements.length;
+  const prevBeatenLen = meta.beaten.length;
+  const prevDiscLen = discovered.size;
+  const cloudAch = Array.isArray(cm.achievements) ? cm.achievements.filter(id => ACHIEVEMENT_MAP[id]) : [];
+  const cloudBeaten = Array.isArray(cm.beaten) ? cm.beaten.filter(id => AI_DIFFICULTIES[id]) : [];
+  const cloudDisc = Array.isArray(cloud.discovered) ? cloud.discovered.filter(id => bySpecies.has(id)) : [];
+
+  meta.achievements = [...new Set([...meta.achievements, ...cloudAch])];
+  meta.beaten = [...new Set([...meta.beaten, ...cloudBeaten])];
+  for (const sp of cloudDisc) discovered.add(sp);
+  meta.wins = Math.max(meta.wins, Number(cm.wins) || 0);
+  meta.bestStreak = Math.max(meta.bestStreak, Number(cm.bestStreak) || 0);
+  meta.streak = cloudSavedAt > localSavedAt
+    ? (Number(cm.streak) || 0)
+    : Math.max(meta.streak, Number(cm.streak) || 0);
+  if (AI_DIFFICULTIES[cm.difficulty] && cloudSavedAt > localSavedAt) {
+    meta.difficulty = cm.difficulty;
+    aiDifficulty = cm.difficulty;
+  }
+  if ([2, 3, 4].includes(Number(cm.soloCount)) && cloudSavedAt > localSavedAt) {
+    meta.soloCount = Number(cm.soloCount);
+    soloCount = meta.soloCount;
+  }
+  if (Array.isArray(cm.aiRoster) && cloudSavedAt > localSavedAt) {
+    meta.aiRoster = Array.from({ length: 3 }, (_, i) =>
+      AI_DIFFICULTIES[cm.aiRoster[i]] ? cm.aiRoster[i] : meta.difficulty
+    );
+    soloRoster = meta.aiRoster.slice();
+  }
+  if (meta.achievements.length > cloudAch.length || meta.beaten.length > cloudBeaten.length ||
+      discovered.size > cloudDisc.length || meta.wins > (Number(cm.wins) || 0)) {
+    needsPushBack = true;
+  }
+  saveMeta(true);
+
+  // Restore cloud match progress if newer than local (or no local match exists)
+  const cg = cloud.gameSave;
+  if (!networkGame && cg && Object.hasOwn(modes, cg.mode) && Array.isArray(cg.state?.players) &&
+      (!localState || cloudSavedAt > localSavedAt)) {
+    for (const p of cg.state.players) refreshPlayerDerived(p);
+    mode = cg.mode;
+    if (AI_DIFFICULTIES[cg.aiDifficulty]) aiDifficulty = cg.aiDifficulty;
+    if (mode === 'solo' && [2, 3, 4].includes(cg.state.players.length)) {
+      soloCount = cg.state.players.length;
+      cg.state.players.filter(p => p.isAI).forEach((p, idx) => {
+        if (AI_DIFFICULTIES[p.aiDifficulty]) soloRoster[idx] = p.aiDifficulty;
+      });
+    }
+    state = cg.state;
+    localState = state;
+    localSavedAt = cloudSavedAt;
+    try {
+      localStorage.setItem(saveKey, JSON.stringify({
+        mode, aiDifficulty, state, discovered: [...discovered], savedAt: localSavedAt,
+      }));
+    } catch {}
+  } else if (localState && localSavedAt > cloudSavedAt) {
+    needsPushBack = true;
+  } else if (prevDiscLen !== discovered.size || prevAchLen !== meta.achievements.length || prevBeatenLen !== meta.beaten.length) {
+    try {
+      if (localState) {
+        localStorage.setItem(saveKey, JSON.stringify({
+          mode, aiDifficulty, state: localState, discovered: [...discovered], savedAt: localSavedAt || Date.now(),
+        }));
+      }
+    } catch {}
+  }
+
+  cloudSyncBadge = 'synced';
+  if (screen === 'home') renderHome();
+  else if (screen === 'game' && !networkGame && state) render();
+  if (needsPushBack) scheduleCloudSync(true);
 }
 
 const player = () => state.players[state.currentPlayerIndex];
@@ -232,8 +378,9 @@ function renderHome() {
   if (!state) return;
   continueButton.textContent = state.isGameOver ? '查看上局' : '继续对局';
   const modeLabel = mode === 'solo' ? soloSummaryLabel() : modes[mode];
+  const cloudTag = window.HubMember?.getState?.()?.isMember && cloudSyncBadge === 'synced' ? ' · ☁️ 已云同步' : '';
   summary.textContent = modeLabel + ' · ' + (state.isGameOver ? '已结算' : '第 ' + roundNumber() + ' 轮') +
-    (meta.wins ? ' · 胜场 ' + meta.wins + ' / 连胜 ' + meta.streak : '');
+    (meta.wins ? ' · 胜场 ' + meta.wins + ' / 连胜 ' + meta.streak : '') + cloudTag;
 }
 
 function showScreen(next, focus = true) {
@@ -579,7 +726,8 @@ function render() {
       ? soloSummaryLabel()
       : modes[mode];
   document.querySelector('#match-summary').textContent = modeLabel +
-    ' · 第 ' + roundNumber() + ' 轮' + (networkGame ? '' : saved ? ' · 自动保存' : ' · 存档不可用');
+    ' · 第 ' + roundNumber() + ' 轮' +
+    (networkGame ? '' : cloudSyncBadge === 'synced' && window.HubMember?.getState?.()?.isMember ? ' · ☁️ 已云同步' : saved ? ' · 自动保存' : ' · 存档不可用');
   const endRound = state.endTriggeredByPlayerIndex !== null;
   const label = state.isGameOver ? '对局结束' : (endRound ? '最后一轮 · ' : '') +
     (player().isAI ? player().name + '思考中' :
@@ -834,7 +982,8 @@ function showAchievements() {
     '<span><b>' + meta.achievements.length + ' / ' + ACHIEVEMENTS.length + '</b><small>已达成成就</small></span>' +
     '</div>';
 
-  const intro = '<p class="guidance" style="margin-bottom:10px;">本游戏采用<strong>100% 公平竞技规则</strong>（无任何开局额外宝石/作弊加成）。赢得电脑对局或首次达成下列挑战成就，均可获得<strong>桌游小馆通用积分</strong>，前往会员商城兑换头像与炫酷边框！</p>';
+  const intro = '<p class="guidance" style="margin-bottom:10px;">本游戏采用<strong>100% 公平竞技规则</strong>（无任何开局额外宝石/作弊加成）。赢得电脑对局或首次达成下列挑战成就，均可获得<strong>桌游小馆通用积分</strong>。' +
+    (hubSnap?.isMember ? ' ☁️ 你的对局进度、成就与宝可梦图鉴已自动同步至会员云端。' : ' 登录会员即可云端同步进度、成就与收集图鉴！') + '</p>';
 
   const grid = '<div class="relic-grid">' + ACHIEVEMENTS.map(a => {
     const done = meta.achievements.includes(a.id);
@@ -1071,20 +1220,45 @@ function showAudioModal() {
 audio.onChange(syncAudioUi);
 syncAudioUi();
 
+function showMobileMenu() {
+  const inGame = screen === 'game';
+  const snap = audio.getState();
+  const items = [
+    inGame ? '<button type="button" class="menu-tile" data-do="home">🏠 返回主菜单</button>' : '',
+    !networkGame ? '<button type="button" class="menu-tile primary-tile" data-do="setup">＋ 开始新对局</button>' : '',
+    networkGame && inGame ? '<button type="button" class="menu-tile" data-do="invite">🔗 联机邀请链接</button>' : '',
+    '<button type="button" class="menu-tile" data-do="catalog">🃏 卡牌列表</button>',
+    '<button type="button" class="menu-tile" data-do="achievements">🏆 挑战成就</button>',
+    '<button type="button" class="menu-tile" data-do="dex">📖 宝可梦图鉴</button>',
+    '<button type="button" class="menu-tile" data-do="rules">❓ 游戏规则</button>',
+    '<button type="button" class="menu-tile" data-do="bgm-menu">' + (snap.bgm ? '🎵 音乐：' + esc(snap.track.shortName) : '🔇 音乐与音效') + '</button>',
+    '<button type="button" class="menu-tile" data-do="member">👤 个人中心</button>',
+    '<a class="menu-tile" href="../" style="text-decoration:none;">← 返回桌游小馆</a>',
+  ].filter(Boolean).join('');
+  showDialog('游戏菜单', '<div class="mobile-menu-grid">' + items + '</div>');
+}
+
 function syncMemberUi(snap) {
   const btn = document.querySelector('#pokemon-member-btn');
-  if (!btn || !window.HubMember) return;
-  const s = snap || window.HubMember.getState();
+  const s = snap || window.HubMember?.getState?.();
+  if (s?.isMember && s.user?.id) {
+    void pullCloudSave(s.user.id);
+  } else {
+    cloudSyncedUserId = '';
+    cloudSyncBadge = '';
+  }
+  if (!btn || !window.HubMember || !s) return;
   if (s.isMember) {
     btn.innerHTML = window.HubMember.renderAvatarHtml({ size: 22 }) +
       '<span class="mb-name">' + esc(s.user.nickname) + '</span>' +
       '<span class="mb-pts">🪙' + s.user.points + '</span>';
-    btn.title = '桌游小馆会员：' + s.user.nickname + '（点击打开会员中心与积分商城）';
+    btn.title = '桌游小馆会员：' + s.user.nickname + '（点击打开个人中心与积分商城）';
   } else {
-    btn.innerHTML = '<span>👤 游客</span>' + (s.guestPoints > 0 ? '<span class="mb-pts">🪙' + s.guestPoints + '</span>' : '');
-    btn.title = '游客模式 · 点击注册/登录会员或逛积分商城';
+    btn.innerHTML = '<span>👤</span><span class="mb-name">游客</span>' + (s.guestPoints > 0 ? '<span class="mb-pts">🪙' + s.guestPoints + '</span>' : '');
+    btn.title = '游客模式 · 点击注册/登录会员同步云存档';
   }
   if (screen === 'game' && state) renderTrainers();
+  else if (screen === 'home') renderHome();
 }
 
 if (window.HubMember) {
@@ -1152,6 +1326,7 @@ document.addEventListener('click', event => {
       renderCatalog();
       return;
     case 'rules': showRules(); return;
+    case 'mobile-menu': showMobileMenu(); return;
     case 'bgm-toggle': audio.toggleBgm(); return;
     case 'bgm-menu': showAudioModal(); return;
     case 'bgm-toggle-modal': audio.toggleBgm(); showAudioModal(); return;
