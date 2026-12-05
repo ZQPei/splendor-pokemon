@@ -67,8 +67,13 @@ export function createGame(opts) {
     legendary: makeDeck('legendary', shuffleInPlace(byPile.legendary, rng), SPECIAL_SLOTS),
   };
 
+  const orderedSeeds = opts.shufflePlayers
+    ? shuffleInPlace(opts.players.slice(), rng)
+    : opts.players;
+  const players = orderedSeeds.map(makePlayer);
+
   return {
-    players: opts.players.map(makePlayer),
+    players,
     currentPlayerIndex: 0,
     tokenPool: makeTokenPool(playerCount),
     decks,
@@ -81,6 +86,6 @@ export function createGame(opts) {
     awaitingDiscard: false,
     awaitingEvolve: false,
     rngSeed: opts.seed,
-    log: [],
+    log: opts.shufflePlayers ? [`${players[0].name} 先手开局`] : [],
   };
 }

@@ -7,7 +7,7 @@ const host = process.env.BIND_HOST ?? '127.0.0.1';
 const publicOrigin = process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN).origin : '';
 const rooms = new Map();
 const roomLimit = 200;
-const media = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', webp: 'image/webp' };
+const media = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' };
 
 function json(response, code, data) {
   response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -47,20 +47,27 @@ async function api(request, response, url) {
 const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'same-origin');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://hub-api.zqlab.top https://avalon-api.zqlab.top; img-src 'self' data: https://zqlab.top https://zqpei.github.io; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) return await api(request, response, url);
     if (!['GET', 'HEAD'].includes(request.method)) throw new RequestError(405, '请求方式无效。');
-    const relative = url.pathname.replace(/^\/splendor-pokemon\/dist\//, '/').slice(1) || 'index.html';
-    if (!/^(?:index\.html|style\.css|(?:app|online|audio)\.mjs|(?:ai|engine|data)\/[a-z-]+\.mjs|assets\/\d+\.webp)$/.test(relative)) {
+    if (url.pathname === '/member-sdk.js') {
+      const sdkContent = await readFile(new URL('../game-pages/member-sdk.js', import.meta.url));
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      response.end(sdkContent);
+      return;
+    }
+    let relative = url.pathname.replace(/^\/splendor-pokemon\/dist\//, '/').slice(1) || 'index.html';
+    if (relative === 'favicon.ico') relative = 'assets/favicon.png';
+    if (!/^(?:index\.html|style\.css|(?:app|online|audio|i18n)\.mjs|(?:ai|engine|data)\/[a-z-]+\.mjs|assets\/(?:\d+\.webp|deck-[123]\.(?:svg|png|webp)|favicon\.(?:svg|png)))$/.test(relative)) {
       throw new RequestError(404, '没有找到这个页面。');
     }
     const content = await readFile(new URL('./dist/' + relative, import.meta.url));
     const extension = relative.split('.').at(-1);
     response.writeHead(200, {
       'Content-Type': media[extension],
-      'Cache-Control': extension === 'webp' ? 'public, max-age=86400' : 'no-cache',
+      'Cache-Control': (extension === 'webp' || extension === 'png' || extension === 'svg') ? 'public, max-age=86400' : 'no-cache',
     });
     response.end(content);
   } catch (error) {

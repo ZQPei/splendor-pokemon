@@ -1,3 +1,5 @@
+import { isEn } from './i18n.mjs';
+
 const root = document.querySelector('#online-screen');
 const content = document.querySelector('#online-content');
 const message = document.querySelector('#online-message');
@@ -31,11 +33,11 @@ async function request(path, body, seatToken) {
     signal: AbortSignal.timeout(6500),
   });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('联机服务尚未启动。');
+    throw new Error(isEn() ? 'Online service is not running.' : '联机服务尚未启动。');
   }
   const data = await response.json();
   if (!response.ok) {
-    const error = new Error(data.error || '联机请求失败，请重试。');
+    const error = new Error(data.error || (isEn() ? 'Online request failed. Please retry.' : '联机请求失败，请重试。'));
     error.status = response.status;
     throw error;
   }
@@ -61,40 +63,53 @@ export function inviteUrl() {
 export function inviteFields() {
   const url = inviteUrl();
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
-  return '<label class="invite-label">邀请链接<input type="url" value="' +
+  const en = isEn();
+  return '<label class="invite-label">' + (en ? 'Invite Link' : '邀请链接') + '<input type="url" value="' +
     escape(url) + '" readonly data-invite-url></label>' +
-    '<button type="button" class="secondary" data-online="copy">复制邀请链接</button>' +
-    (local ? '<p class="guidance">当前地址仅供本机测试，邀请其他设备时请配置共享地址。</p>' : '') +
+    '<button type="button" class="secondary" data-online="copy">' + (en ? 'Copy Invite Link' : '复制邀请链接') + '</button>' +
+    (local ? '<p class="guidance">' + (en ? 'Localhost URL is for this device only; configure a public origin to invite others.' : '当前地址仅供本机测试，邀请其他设备时请配置共享地址。') + '</p>' : '') +
     '<p class="invite-feedback guidance" aria-live="polite"></p>';
 }
 
 function renderEntry(id = '') {
   const joining = Boolean(id);
   const lastRoom = readSession()?.id;
+  const en = isEn();
   const memberNick = window.HubMember?.getState?.()?.isMember
     ? String(window.HubMember.getState().user?.nickname || '').trim()
     : '';
-  content.innerHTML = '<p>' + (joining ? '填写昵称即可加入邀请房间。' : '创建房间后，把邀请链接发给朋友。每局 2–4 人。') +
-    '</p><form class="room-form"><label>你的昵称<input name="name" type="text" maxlength="18" autocomplete="nickname" value="' + escape(memberNick) + '" required></label>' +
-    (joining ? '' : '<label>房间码 <span>（加入已有房间时填写）</span><input name="room" type="text" maxlength="12" autocomplete="off"></label>') +
+  content.innerHTML = '<p>' + (joining
+      ? (en ? 'Enter your nickname to join the invited room.' : '填写昵称即可加入邀请房间。')
+      : (en ? 'Create a room and share the invite link with friends (2–4 players).' : '创建房间后，把邀请链接发给朋友。每局 2–4 人。')) +
+    '</p><form class="room-form"><label>' + (en ? 'Your Nickname' : '你的昵称') + '<input name="name" type="text" maxlength="18" autocomplete="nickname" value="' + escape(memberNick) + '" required></label>' +
+    (joining ? '' : '<label>' + (en ? 'Room Code <span>(when joining an existing room)</span>' : '房间码 <span>（加入已有房间时填写）</span>') + '<input name="room" type="text" maxlength="12" autocomplete="off"></label>') +
     '<div class="room-form-actions">' + (joining ? '' :
-      '<button type="submit" value="create" class="primary">创建房间</button>') +
-    '<button type="submit" value="join" class="' + (joining ? 'primary' : 'secondary') + '">加入房间</button></div></form>' +
-    (!joining && lastRoom ? '<button type="button" class="secondary" data-online="resume">返回上次房间</button>' : '') +
-    (joining ? '<button type="button" class="secondary" data-online="new">创建自己的房间</button>' : '');
+      '<button type="submit" value="create" class="primary">' + (en ? 'Create Room' : '创建房间') + '</button>') +
+    '<button type="submit" value="join" class="' + (joining ? 'primary' : 'secondary') + '">' + (en ? 'Join Room' : '加入房间') + '</button></div></form>' +
+    (!joining && lastRoom ? '<button type="button" class="secondary" data-online="resume">' + (en ? 'Rejoin Last Room' : '返回上次房间') + '</button>' : '') +
+    (joining ? '<button type="button" class="secondary" data-online="new">' + (en ? 'Create Your Own Room' : '创建自己的房间') + '</button>' : '');
 }
 
 function renderLobby() {
   const isOwner = room.you === room.owner;
   const last = room.members.length;
-  content.innerHTML = '<div class="room-heading"><h2>房间大厅</h2><p>房间码 ' + escape(room.id) +
-    ' · ' + last + ' / 4 人</p></div><ul class="room-seats">' +
+  const en = isEn();
+  content.innerHTML = '<div class="room-heading"><h2>' + (en ? 'Room Lobby' : '房间大厅') + '</h2><p>' +
+    (en ? 'Code ' : '房间码 ') + escape(room.id) +
+    ' · ' + last + ' / 4' + (en ? ' Players' : ' 人') + '</p></div><ul class="room-seats">' +
     room.members.map(member => '<li><strong>' + escape(member.name) + '</strong><span>' +
-      (member.id === room.owner ? '房主' : '训练家') + (member.id === room.you ? ' · 你' : '') + '</span></li>').join('') +
+      (member.id === room.owner ? (en ? 'Host' : '房主') : (en ? 'Trainer' : '训练家')) +
+      (member.id === room.you ? (en ? ' · You' : ' · 你') : '') + '</span></li>').join('') +
     '</ul><div class="invite-panel">' + inviteFields() + '</div>' +
     (isOwner ? '<button type="button" class="primary" data-online="start"' + (last < 2 ? ' disabled' : '') +
-      '>开始联机对局</button><p class="guidance">至少两位训练家加入后，房主即可开局。</p>' :
-      '<p class="guidance">等待房主开始对局。</p>');
+      '>' + (en ? 'Start Online Match' : '开始联机对局') + '</button><p class="guidance">' +
+      (en ? 'Host can start once at least 2 trainers have joined.' : '至少两位训练家加入后，房主即可开局。') + '</p>' :
+      '<p class="guidance">' + (en ? 'Waiting for the host to start the match.' : '等待房主开始对局。') + '</p>');
+}
+
+export function rerenderOnline() {
+  if (room && !room.state) renderLobby();
+  else if (!room) renderEntry(requestedRoom);
 }
 
 function readSession() {
@@ -298,11 +313,11 @@ document.addEventListener('click', async event => {
     const feedback = parent.querySelector('.invite-feedback');
     try {
       await navigator.clipboard.writeText(input.value);
-      feedback.textContent = '已复制。';
+      feedback.textContent = isEn() ? 'Copied!' : '已复制。';
     } catch {
       input.focus();
       input.select();
-      feedback.textContent = '链接已选中，可以手动复制。';
+      feedback.textContent = isEn() ? 'Link selected—press Copy.' : '链接已选中，可以手动复制。';
     }
   }
 });

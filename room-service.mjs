@@ -149,6 +149,7 @@ export function roomRequest(room, { method, endpoint, data, authorization, since
       players: room.members.map(({ id, name }) => ({ id, name, isAI: false })),
       cards: CARDS,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
+      shufflePlayers: true,
     });
   } else if (endpoint === 'action') {
     if (data.revision !== room.revision) throw new RequestError(409, '对局状态有更新，请重试。');

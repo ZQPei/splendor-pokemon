@@ -7,28 +7,28 @@
   <meta name="theme-color" content="#142b24">
   <meta name="description" content="关都主题的璀璨宝石宝可梦网页版。收集精灵球、捕捉和进化宝可梦。">
   <title>璀璨宝石 · 宝可梦</title>
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="180x180" href="./assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/favicon.png">
+  <link rel="stylesheet" href="./style.css?v=18">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand"><i class="ball brand-ball" data-color="red" aria-hidden="true"></i><div><strong>璀璨宝石 <span>· 宝可梦</span></strong><small>SPLENDOR POKÉMON</small></div></div>
+      <button type="button" class="brand" data-do="home" aria-label="返回主菜单" title="返回主菜单"><i class="ball brand-ball" data-color="red" aria-hidden="true"></i><span class="brand-copy"><strong>璀璨宝石 <span>· 宝可梦</span></strong><small>SPLENDOR POKÉMON</small></span></button>
       <nav id="game-tools" aria-label="游戏工具" hidden>
-        <button type="button" class="nav-link" data-do="home">主菜单</button>
-        <button type="button" class="nav-link" data-do="catalog">卡牌列表</button>
         <button type="button" class="nav-link" data-do="invite" hidden>邀请链接</button>
-        <button type="button" class="nav-link" data-do="achievements">成就</button>
-        <button type="button" class="nav-link" data-do="dex">图鉴</button>
         <button type="button" class="nav-link" data-do="rules"><span class="help-icon" aria-hidden="true">?</span> 规则</button>
         <button type="button" class="new-game" data-do="setup"><span aria-hidden="true">＋</span> 新对局</button>
       </nav>
       <div class="topbar-right-controls">
         <button id="pokemon-member-btn" type="button" class="member-bar-btn" data-do="member" title="桌游小馆个人中心与积分商城">👤 游客</button>
+        <button id="btn-lang" type="button" class="lang-btn" data-do="toggle-lang" title="Switch Language / 切换语言">EN</button>
         <div class="audio-pill" role="group" aria-label="背景音乐控制">
           <button id="bgm-toggle" type="button" class="audio-btn" data-do="bgm-toggle" aria-pressed="true" title="开关背景音乐">🎵</button>
           <button id="bgm-menu" type="button" class="audio-track-btn" data-do="bgm-menu" title="切换背景音乐与音效设置"><span id="bgm-track-label">晨风</span></button>
         </div>
-        <button id="mobile-menu-btn" type="button" class="mobile-menu-btn" data-do="mobile-menu" aria-label="打开游戏菜单" title="菜单">☰</button>
+        <button id="mobile-menu-btn" type="button" class="mobile-menu-btn" data-do="mobile-menu" aria-label="打开游戏菜单" title="更多菜单（图鉴 / 成就 / 卡牌列表）">☰</button>
       </div>
     </div>
   </header>
@@ -100,6 +100,7 @@
       <section id="market" aria-label="宝可梦展示区"></section>
       <aside class="side" aria-label="训练家与资源">
         <section id="trainers" class="panel" aria-label="训练家得分"></section>
+        <section id="action-feed" class="panel action-feed" aria-label="行动动态"></section>
         <section id="supply" class="panel" aria-label="公共精灵球"></section>
         <section id="team" class="panel" aria-label="当前训练家的队伍"></section>
       </aside>
@@ -108,6 +109,6 @@
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div id="announcement" class="sr-only" role="status"></div>
   <script src="../member-sdk.js?v=4"></script>
-  <script type="module" src="./app.mjs?v=10"></script>
+  <script type="module" src="./app.mjs?v=17"></script>
 </body>
 </html>

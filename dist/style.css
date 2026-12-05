@@ -22,8 +22,11 @@ h2, h3 { line-height: 1.22; }
 img { display: block; max-width: 100%; }
 .topbar { background: #142b24; color: #f8fbef; border-bottom: 1px solid #31483c; }
 .topbar-inner, .shell { max-width: 1436px; margin-inline: auto; padding-inline: clamp(16px, 3.2vw, 48px); }
-.topbar-inner { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.brand { display: flex; align-items: center; gap: 10px; }
+.topbar-inner { min-height: 54px; display: flex; align-items: center; gap: 10px; }
+.brand { margin-right: auto; display: flex; align-items: center; gap: 10px; background: transparent; border: 0; padding: 4px 8px; margin-left: -8px; border-radius: 10px; text-align: left; color: inherit; transition: background .15s, transform .12s; }
+.brand:hover { background: rgba(255, 255, 255, .09); }
+.brand:active { transform: translateY(1px); }
+.brand-copy { display: block; }
 .brand strong { display: block; font-size: 17px; letter-spacing: .03em; }
 .brand strong span { color: var(--bright); }
 .brand small { display: block; color: #b7c8bc; font-family: "Courier Prime", ui-monospace, monospace; font-size: 9px; letter-spacing: .16em; }
@@ -43,7 +46,9 @@ img { display: block; max-width: 100%; }
 .turn-pill::before { content: ""; width: 8px; aspect-ratio: 1; border-radius: 50%; background: #33815c; box-shadow: 0 0 0 3px #cce2cb; }
 .turn-pill.final { background: #fce9c2; border-color: #e6ce95; }
 .turn-pill.final::before { background: #9a6221; box-shadow: none; }
-.table-layout { display: grid; grid-template-columns: minmax(0, 456px) minmax(360px, 460px); align-items: start; justify-content: center; gap: 18px; }
+.turn-pill.ai-acted { background: #e8f1fb; border-color: #bcd3ee; color: #1d4b7a; }
+.turn-pill.ai-acted::before { background: #2d7be5; box-shadow: 0 0 0 3px #cde0f7; }
+.table-layout { display: grid; grid-template-columns: minmax(0, 568px) minmax(350px, 440px); align-items: start; justify-content: center; gap: 18px; }
 #market { display: grid; gap: 6px; }
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px 14px; box-shadow: 0 2px 5px #193b2510; }
 .side { display: grid; gap: 10px; }
@@ -97,11 +102,154 @@ img { display: block; max-width: 100%; }
 .tier[data-tier="3"] .stage-icon { background: #efe4eb; color: #774164; }
 .tier[data-tier="special"] .stage-icon { background: #f6e7c4; color: #8c5a12; }
 .special-counts { font-size: 11px; color: var(--muted); font-weight: 600; }
-.specials-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.specials-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .deck { padding: 1px 7px; border: 1px solid #dbe4d9; border-radius: 6px; background: white; font-size: 10.5px; font-weight: 650; }
 .deck:not(:disabled):hover { border-color: #327553; }
 .deck:disabled { color: var(--muted); background: transparent; border-color: transparent; }
-.cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.cards.tier-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Physical Splendor: Pokémon Deck Back Card (5:7 portrait ratio) */
+.deck-card {
+  min-width: 0;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 1.5px solid #cbd6c8;
+  border-radius: 11px;
+  background: #fbfcfe;
+  overflow: hidden;
+  box-shadow: -2px 2px 0 #e4ece1, -4px 4px 0 rgba(20, 38, 28, .22), 0 3px 8px rgba(20, 38, 28, .18);
+  position: relative;
+  text-align: center;
+  transition: transform .13s, box-shadow .15s, border-color .15s;
+}
+.deck-card:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: #2f855a;
+  box-shadow: -2px 3px 0 #e4ece1, -4px 6px 0 rgba(20, 38, 28, .24), 0 8px 16px rgba(20, 38, 28, .25);
+}
+.deck-card:disabled { opacity: .85; cursor: default; }
+.deck-card.empty {
+  display: grid;
+  place-items: center;
+  background: #f3f6ef;
+  border: 1.5px dashed #cad5c6;
+  box-shadow: none;
+}
+.deck-empty-text { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+.deck-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.deck-count-badge {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(12, 26, 20, .82);
+  border: 1px solid rgba(255, 245, 205, .75);
+  color: #fff6d6;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.deck-hover-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 34%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 26, 20, .86);
+  border: 1px solid rgba(255, 245, 205, .65);
+  color: #fffdf5;
+  font-size: 9.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+.deck-card:not(:disabled):hover .deck-hover-pill { opacity: 1; }
+
+/* Action Feed Panel (Live Spotlight + Chronological Log) */
+.action-feed { padding: 10px 12px; }
+.action-spotlight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #cfe0cf;
+  background: #f2f8f1;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #183625;
+  line-height: 1.4;
+}
+.action-spotlight.pulse { animation: feedPop .42s ease-out; }
+@keyframes feedPop {
+  0% { transform: scale(.98); box-shadow: 0 0 0 0 rgba(51, 129, 92, .45); }
+  50% { transform: scale(1.01); box-shadow: 0 0 0 6px rgba(51, 129, 92, .12); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(51, 129, 92, 0); }
+}
+.action-spotlight.kind-buy { background: #edf8f2; border-color: #9ad4b5; color: #144d31; }
+.action-spotlight.kind-evolve { background: #f6effc; border-color: #cbb2eb; color: #4c2378; }
+.action-spotlight.kind-reserve { background: #fdf5e4; border-color: #e9cb8c; color: #6e450a; }
+.action-spotlight.kind-take { background: #edf5fc; border-color: #b4d2ef; color: #194570; }
+.action-spotlight.kind-discard { background: #fdf0ef; border-color: #eab9b5; color: #7a2621; }
+.action-spotlight.kind-milestone { background: #fff4d6; border-color: #e5b74e; color: #6b4300; }
+
+.action-tag {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .09);
+}
+.action-latest-text { min-width: 0; }
+.action-feed-list {
+  list-style: none;
+  margin: 7px 0 0;
+  padding: 0;
+  max-height: 118px;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+}
+.feed-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #46584d;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: #f8faf5;
+  line-height: 1.38;
+}
+.feed-badge {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #e5ede3;
+  color: #31533f;
+}
+.feed-item.kind-evolve .feed-badge { background: #eee3fa; color: #5b2c8f; }
+.feed-item.kind-buy .feed-badge { background: #ddf2e6; color: #19633e; }
+.feed-item.kind-reserve .feed-badge { background: #faeccb; color: #7a4f0e; }
+.feed-item.kind-take .feed-badge { background: #dfeefb; color: #1f5587; }
+.feed-item.kind-discard .feed-badge { background: #f9e0de; color: #8c2f29; }
 [data-color="red"] { --ball: #e84848; --stripe: #9e2329; --head-1: #f06c5d; --head-2: #d8433b; --pill: #c6352e; --tint: #fdebe5; --tint-2: #f7d4c6; }
 [data-color="blue"] { --ball: #3b95dc; --stripe: #1b5485; --head-1: #62b6ea; --head-2: #358ac9; --pill: #1f6fad; --tint: #e3f3fc; --tint-2: #c5e5f7; }
 [data-color="black"] { --ball: #3c4352; --stripe: #1d222c; --head-1: #6c7589; --head-2: #464e5f; --pill: #2d3442; --tint: #ebedf2; --tint-2: #d4d9e4; }
@@ -257,7 +405,18 @@ img { display: block; max-width: 100%; }
 .special-crest.rare { background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; }
 .special-crest.legendary { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fffdf5; }
 .card.kind-rare { border-color: #a78bfa; box-shadow: 0 4px 12px rgba(109, 40, 217, .2); }
-.card.kind-legendary { border-color: #eab308; box-shadow: 0 4px 14px rgba(180, 83, 9, .24); }
+.card.kind-legendary { border-color: #c28e2b; box-shadow: 0 4px 14px rgba(180, 83, 9, .24); }
+/* Affordable edge highlights (placed AFTER kind-rare / kind-legendary so they ALWAYS show clearly!) */
+.card.affords,
+.card.is-special.affords {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2.5px #4ade80, 0 5px 14px rgba(22, 163, 74, .34);
+}
+.card.affords-wild,
+.card.is-special.affords-wild {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2.5px #facc15, 0 5px 14px rgba(217, 119, 6, .38);
+}
 
 /* Main Body (~75% height): Centered Large Artwork, Bottom-Left Capture Cost Box, Bottom-Right Name Pill */
 .card-stage {
@@ -370,6 +529,20 @@ img { display: block; max-width: 100%; }
 .trainer.active { border-color: #95ba91; background: #eaf3df; }
 .avatar { width: 34px; height: 34px; border-radius: 9px; background: #e5ebd9; object-fit: contain; padding: 2px; }
 .who { font-size: 13px; font-weight: 750; }
+.first-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fdf0c7;
+  border: 1px solid #e2be58;
+  color: #7c5206;
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.45;
+  vertical-align: 1px;
+}
 .trainer:last-child .avatar { background: #ede6f3; }
 .trainer-counts { display: flex; gap: 8px; color: var(--muted); font-size: 10px; }
 .trainer-points { text-align: right; font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; }
@@ -684,6 +857,9 @@ hr { border: 0; border-top: 1px solid var(--line); }
   .tier { padding: 8px; border-radius: 12px; }
   .tier-header { margin-bottom: 6px; }
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .cards.tier-cards, .specials-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .deck-tier-tag, .deck-count-pill { font-size: 8px; padding: 1px 3px; }
+  .deck-hint { font-size: 8px; padding: 1px 4px; }
   .card { padding: 2.5px; border-radius: 9px; }
   .card-frame { border-radius: 7px; }
   .card-top { padding: 2px 3px 1px; }
@@ -1013,8 +1189,24 @@ hr { border: 0; border-top: 1px solid var(--line); }
   gap: 8px;
   flex-shrink: 0;
 }
+.lang-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 31px;
+  height: 31px;
+  padding: 0 7px;
+  border-radius: 9px;
+  border: 1px solid #4d705e;
+  background: rgba(255, 255, 255, 0.08);
+  color: #edf5ea;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+.lang-btn:hover { background: rgba(255, 255, 255, 0.16); border-color: #8cc4a2; color: #fff; }
 .mobile-menu-btn {
-  display: none;
+  display: inline-grid;
   place-items: center;
   width: 32px;
   height: 32px;
@@ -1110,14 +1302,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
   .brand strong { font-size: 14px !important; white-space: nowrap; }
   .brand small { display: none !important; }
   .topbar-right-controls { gap: 6px; }
-  .member-bar-btn {
-    min-height: 30px;
-    padding: 2px 7px 2px 3px;
-    gap: 4px;
-    font-size: 11.5px;
-  }
-  .member-bar-btn .mb-name { max-width: 56px; }
-  .member-bar-btn .mb-pts { display: none; }
+  .member-bar-btn { display: none !important; }
   .audio-pill { border-radius: 50%; }
   .audio-btn {
     width: 30px;
